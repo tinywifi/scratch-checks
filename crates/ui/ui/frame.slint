@@ -1,0 +1,20 @@
+export enum Screen { clips, commands, groups, text, settings, rules, keys, scripts, editor, compare, qr, status, sync, transfer, unlock, start, look }
+
+// What the window shows. Only View::arrive sets it.
+export global Frame {
+    in property <Screen> shown;
+    // What the screen opens at: the id of a setting, or "find" in the editor.
+    in property <string> at;
+    // Where that setting stands. Empty on every other screen.
+    in property <string> section;
+    // Goes up when the screen that is there has to open once more: at another `at` or with other content.
+    in property <int> asks;
+    // The question was asked by a screen, which it goes back to.
+    in property <bool> asked-by-screen;
+    // Changes with every change of the screen: its name and a number that goes up.
+    in property <string> turn;
+    // Stands in the head in the place of the search field. Empty where the field searches.
+    in property <string> title;
+    // What the field finds, while it is empty.
+    in property <string> hint;
+}

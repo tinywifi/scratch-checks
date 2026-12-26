@@ -1,0 +1,410 @@
+import { Theme } from "theme.slint";
+
+export struct Help {
+    label: string,
+    description: string,
+    // A sentence that makes sense by itself, such as "Memory: not measured yet." Empty for a feature
+    // that costs nothing worth naming.
+    cost: string,
+}
+
+// A control and where it is in the window.
+export struct Subject {
+    id: int,
+    help: Help,
+    names-itself: bool,
+    describes-itself: bool,
+    x: length,
+    y: length,
+    width: length,
+    height: length,
+    head: length,
+}
+
+struct Spot {
+    x: length,
+    y: length,
+}
+
+export global Describe {
+    // The control that got the focus last or that the pointer rests on. It stays when the pointer only
+    // passes over others, so that a screen with a place of its own for descriptions does not flicker.
+    out property <Subject> subject;
+    out property <bool> shown;
+    // The pointer is on a control and may still move.
+    out property <bool> waiting;
+    // The pointer asked for the box, and not the focus.
+    out property <bool> for-pointer;
+    // Where the pointer was when the box appeared, so that the box does not jump around with it.
+    out property <Spot> pointed-from;
+
+    // The parts show their descriptions themselves, beneath their labels, and get no box. For a screen
+    // full of settings. Whatever changes the screen sets it.
+    in property <bool> in-place;
+    in property <Spot> pointer: { x: -100px, y: -100px };
+    // Tells a focus that a person moved with Tab from one that came with a click, the window or a
+    // change of screens.
+    in-out property <bool> tab-down;
+    // Goes up when the focus moves within the window, and not when the window loses it. Slint tells
+    // a text field about both in the same way.
+    out property <int> moves;
+
+    // How long a second click can still belong to the first. The app gives the time that the system
+    // allows for a double click, if that is longer.
+    in property <duration> pause: 500ms;
+
+    // Goes up when a page or its question changes. A press that began before is no answer to it.
+    out property <int> turns;
+    property <duration> turned-at: -1s;
+
+    // With the id 0 there is none.
+    property <Subject> pointed;
+    property <Subject> focused;
+    property <int> last-id;
+
+    // The cost is the last sentence of a description.
+    pure public function text(help: Help) -> string {
+        return help.description + (help.cost.is-empty ? "" : " " + help.cost);
+    }
+
+    public function new-id() -> int {
+        self.last-id += 1;
+        return self.last-id;
+    }
+
+    public function turn-page() {
+        self.turns += 1;
+        self.turned-at = animation-tick();
+    }
+
+    // Whether a press may count. Slint holds a finger back for 100 ms on a page that scrolls and then
+    // hands it on past what Calm lays over the page.
+    public function is-settled() -> bool {
+        return animation-tick() - self.turned-at >= self.pause;
+    }
+
+    public function point-at(control: Subject) {
+        self.pointed = control;
+        self.wait();
+    }
+
+    // Also after a click or a key hid the box, as soon as the pointer moves again.
+    public function wait() {
+        if self.pointed.id != 0 && !(self.shown && self.subject.id == self.pointed.id) {
+            self.waiting = true;
+        }
+    }
+
+    public function focus-on(control: Subject) {
+        self.moves += 1;
+        self.focused = control;
+        self.subject = control;
+        self.for-pointer = false;
+        self.waiting = false;
+        self.pointed-from = self.pointer;
+        self.shown = self.tab-down;
+    }
+
+    public function follow(control: Subject) {
+        if self.pointed.id == control.id {
+            self.pointed = control;
+        }
+        if self.focused.id == control.id {
+            self.focused = control;
+        }
+        if self.subject.id == control.id {
+            self.subject = control;
+        }
+    }
+
+    public function point-away(id: int) {
+        if self.pointed.id == id {
+            self.pointed = { id: 0 };
+            self.waiting = false;
+        }
+        if self.subject.id == id {
+            self.end-pointing();
+        }
+    }
+
+    public function lose-focus(id: int) {
+        if self.focused.id == id {
+            self.focused = { id: 0 };
+        }
+        if self.subject.id == id && !self.for-pointer {
+            self.shown = false;
+        }
+    }
+
+    // The pointer often lies on the window by chance. Its box must not cover what a person types.
+    public function press-key(key: string) {
+        self.tab-down = key == Key.Tab || key == Key.Backtab;
+        self.waiting = false;
+        self.end-pointing();
+    }
+
+    function end-pointing() {
+        if self.for-pointer {
+            self.for-pointer = false;
+            self.shown = false;
+            if self.focused.id != 0 {
+                self.subject = self.focused;
+            }
+        }
+    }
+
+    public function show() {
+        if self.pointed.id != 0 {
+            self.subject = self.pointed;
+            self.for-pointer = true;
+        }
+        self.waiting = false;
+        self.pointed-from = self.pointer;
+        self.shown = true;
+    }
+
+    public function close() {
+        self.waiting = false;
+        self.shown = false;
+    }
+
+    // For a change of screens and for hiding the window. A control that is gone cannot say so.
+    public function forget() {
+        self.close();
+        self.for-pointer = false;
+        self.pointed = { id: 0 };
+        self.focused = { id: 0 };
+        self.subject = { id: 0 };
+    }
+}
+
+// Goes around everything that takes the focus, the search field too. A click on anything in it that
+// takes no clicks itself comes out here.
+export component Described inherits Rectangle {
+    in property <Help> help;
+    in property <bool> focused;
+    // Why the control has no effect or cannot be changed just now. Whoever sets it shows it too.
+    in property <string> held;
+    // The label is in plain sight, so the box leaves it out.
+    in property <bool> names-itself;
+    // The description is in plain sight too, so there is no box.
+    in property <bool> describes-itself;
+    // The top of a high control. The box keeps clear of this much if the whole leaves it no room.
+    in property <length> head: root.height;
+    in property <bool> pointed: area.has-hover;
+    // For accessible-description.
+    out property <string> spoken: Describe.text(root.help) + (root.held.is-empty ? "" : " " + root.held);
+
+    out property <bool> pressed: area.pressed;
+    out property <length> pressed-x: area.pressed-x;
+    out property <length> pressed-y: area.pressed-y;
+    callback clicked();
+
+    property <int> id;
+    property <Subject> subject: {
+        id: root.id,
+        help: root.help,
+        names-itself: root.names-itself,
+        describes-itself: root.describes-itself,
+        x: root.absolute-position.x,
+        y: root.absolute-position.y,
+        width: root.width,
+        height: root.height,
+        head: root.head,
+    };
+
+    init => { root.id = Describe.new-id(); }
+    changed subject => { Describe.follow(root.subject); }
+    changed pointed => {
+        if root.pointed {
+            Describe.point-at(root.subject);
+        } else {
+            Describe.point-away(root.id);
+        }
+    }
+    changed focused => {
+        if root.focused {
+            Describe.focus-on(root.subject);
+        } else {
+            Describe.lose-focus(root.id);
+        }
+    }
+
+    // Not the root, whose `enabled` would be open to a screen and would stop only half of a control.
+    area := TouchArea {
+        property <int> began;
+
+        clicked => {
+            if self.began == Describe.turns {
+                root.clicked();
+            }
+        }
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.down {
+                self.began = Describe.is-settled() ? Describe.turns : -1;
+                Describe.close();
+            }
+        }
+
+        @children
+    }
+}
+
+// Screen readers get these with the control.
+component Words inherits VerticalLayout {
+    in property <Subject> control;
+
+    // So low that two lines lie on one of the rows beside the control, and not on the letters of the next.
+    padding: 2px;
+    padding-left: Theme.gap;
+    padding-right: Theme.gap;
+
+    if !root.control.names-itself: label := Text {
+        accessible-role: none;
+        text: root.control.help.label;
+        color: Theme.quiet;
+        font-size: Theme.small;
+        wrap: word-wrap;
+    }
+
+    Text {
+        accessible-role: none;
+        text: Describe.text(root.control.help);
+        color: Theme.text;
+        font-size: Theme.small;
+        wrap: word-wrap;
+    }
+}
+
+// Goes around everything in the window and fills it. Holds the only description box there is.
+export component Descriptions inherits FocusScope {
+    // Off while the screen shows Describe.subject in a place of its own.
+    in property <bool> boxed: true;
+    // Off in the list of clips, where Esc always closes the window.
+    in property <bool> takes-escape: true;
+
+    focus-on-click: false;
+    focus-on-tab-navigation: false;
+
+    // Comes before the keys of the control in focus.
+    capture-key-pressed(event) => {
+        // Holding Esc would close one thing after the other.
+        if event.text == Key.Escape && event.repeat {
+            return accept;
+        }
+        Describe.press-key(event.text);
+        if event.text == Key.Escape && root.takes-escape && box.visible {
+            Describe.close();
+            return accept;
+        }
+        return reject;
+    }
+    capture-key-released(event) => {
+        Describe.tab-down = false;
+        return reject;
+    }
+
+    function pointer-moved() {
+        Describe.pointer = { x: area.mouse-x, y: area.mouse-y };
+        Describe.tab-down = false;
+        Describe.wait();
+        if Describe.waiting {
+            rest.restart();
+        }
+    }
+
+    rest := Timer {
+        interval: 500ms;
+        running: Describe.waiting;
+        triggered => { Describe.show(); }
+    }
+
+    area := TouchArea {
+        changed mouse-x => { root.pointer-moved(); }
+        changed mouse-y => { root.pointer-moved(); }
+
+        @children
+    }
+
+    box := Rectangle {
+        property <Subject> control: Describe.subject;
+        // Near enough to show what it belongs to.
+        property <length> apart: 4px;
+        property <Spot> place: self.find-place();
+
+        x: self.place.x;
+        y: self.place.y;
+        // Rather wide than high, so that it lies on as few rows as possible.
+        width: min(words.preferred-width, 640px, root.width - 2 * Theme.gap);
+        height: words.preferred-height;
+        visible: root.boxed && Describe.shown && !self.control.describes-itself && !self.control.help.description.is-empty && self.is-in-sight() && self.place.x >= 0 && !self.is-under-the-pointer();
+        border-radius: Theme.radius;
+        background: Theme.hover;
+        border-width: 1px;
+        border-color: Theme.control-line;
+
+        // A page may be scrolled so far that nothing of the control is left in the window.
+        pure function is-in-sight() -> bool {
+            let control = self.control;
+            return control.x < root.width && control.x + control.width > 0 && control.y < root.height && control.y + control.height > 0;
+        }
+
+        pure function is-under-the-pointer() -> bool {
+            let at = Describe.pointer;
+            return at.x >= self.x && at.x < self.x + self.width && at.y >= self.y && at.y < self.y + self.height;
+        }
+
+        // Inside the window and clear of the arrow, which hangs down to the right of its tip.
+        pure function is-free(x: length, y: length) -> bool {
+            let tip = Describe.pointed-from;
+            let clear = tip.x >= x + self.width || tip.x + 12px <= x || tip.y >= y + self.height || tip.y + 20px <= y;
+            return clear && x >= 0 && y >= 0 && x + self.width <= root.width && y + self.height <= root.height;
+        }
+
+        pure function find-level(y: length) -> Spot {
+            let left = Theme.gap;
+            let right = root.width - Theme.gap - self.width;
+            let level = self.control.x.clamp(left, right);
+            if self.is-free(level, y) {
+                return { x: level, y: y };
+            }
+            if self.is-free(left, y) {
+                return { x: left, y: y };
+            }
+            if self.is-free(right, y) {
+                return { x: right, y: y };
+            }
+            return { x: -1px, y: 0 };
+        }
+
+        // Of a high control only the head counts, so the box of a list stands at its heading.
+        pure function find-place() -> Spot {
+            let top = self.control.y - self.apart;
+            let bottom = max(self.control.y + self.control.head, 0) + self.apart;
+            // Above first, where the arrow of a pointer on the control never is.
+            let above = self.find-level(top - self.height);
+            if above.x >= 0 {
+                return above;
+            }
+            let below = self.find-level(bottom);
+            if below.x >= 0 {
+                return below;
+            }
+            // Only the arrow can be in the way now, or there is no room at all.
+            let tip = Describe.pointed-from;
+            let below-arrow = self.find-level(max(bottom, tip.y + 20px));
+            if below-arrow.x >= 0 {
+                return below-arrow;
+            }
+            return self.find-level(min(top, tip.y) - self.height);
+        }
+
+        words := Words {
+            x: 0;
+            y: 0;
+            width: box.width;
+            height: box.height;
+            control: box.control;
+        }
+    }
+}

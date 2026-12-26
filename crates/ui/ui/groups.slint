@@ -1,0 +1,573 @@
+import { Theme } from "theme.slint";
+import { Describe, Help } from "describe.slint";
+import { Button, Link, TextLine } from "parts.slint";
+import { Moves, Paragraph, PickList, PickPane, PickRow } from "commands.slint";
+
+export enum GroupStep {
+    // Find a group in the tree and do something with it.
+    pick,
+    // Write a name.
+    name,
+    // Whether the clips go too.
+    ask,
+}
+
+// Something to do with the marked row, as a line to click on the right.
+export struct GroupAction {
+    id: string,
+    help: Help,
+    // The key that does the same, or empty.
+    key: string,
+}
+
+export global Groups {
+    // Change them in place, then call `settle`.
+    in property <[PickRow]> rows;
+    // How far in the deepest group is, 0 for a list without a tree.
+    in property <int> deepest;
+    // For screen readers, "Groups".
+    in property <string> name;
+    in property <string> nothing;
+    out property <int> marked;
+    out property <string> marked-id;
+    out property <int> keys;
+    // The screen says how much of it there is.
+    in property <int> page: 1;
+    in-out property <length> text-y;
+    in property <length> text-view;
+    in property <length> text-height;
+    // A person moved the mark, and did not only type.
+    property <bool> by-hand;
+    // Why the last thing was not done. It goes away with the next thing that a person does, and with
+    // another list, so set it after `settle`. A click that only marks a row leaves it, because the rows
+    // would move up before the second half of a double click.
+    in-out property <string> notice;
+
+    // Goes up when Enter or a click would do something else than a moment ago.
+    out property <int> turn;
+    // The last one that a person had the time to see, or went on with. The screen sets it.
+    in-out property <int> seen;
+    // A second click or Enter was still meant for what stood there before, so it does nothing.
+    out property <bool> too-soon: self.turn != self.seen;
+    // For how long.
+    in property <duration> pause: Describe.pause;
+
+    in property <GroupStep> step;
+    // What the step is about: "Move 3 clips to a group".
+    in property <string> title;
+    // For the marked row, the most usual first and deleting last.
+    in property <[GroupAction]> actions;
+
+    // The step `name`.
+    in property <Help> field;
+    // Stands in the field at first. Empty for a new group.
+    in property <string> old-name;
+    in property <string> hint;
+    // Why the last name was not taken.
+    in property <string> refusal;
+    // The button that does the same as Enter.
+    in property <Help> done;
+
+    // The step `ask`, one sentence each.
+    in property <[string]> question;
+    // The group that it is about.
+    in property <string> asked-id;
+    // Goes up with every question, also with one that takes the place of another.
+    in property <int> asked;
+    in property <Help> keep-clips;
+    in property <Help> delete-clips;
+    // Out of either of the last two steps, like Esc.
+    in property <Help> back;
+
+    // The mark went to another row, by a person or by `settle`. The actions and the footer depend on it.
+    callback moved(id: string);
+    callback chosen(id: string);
+    callback act(action: string, id: string);
+    // True if the name is taken. `step` is another one by then.
+    callback named(name: string) -> bool;
+    // Enter on the old name.
+    callback name-kept();
+    // `id` is the `asked-id` of the question.
+    callback answered(id: string, with-clips: bool);
+    callback left();
+
+    changed step => { self.turn += 1; }
+    changed title => { self.turn += 1; }
+    changed asked => { self.turn += 1; }
+
+    // Belongs after every change of the rows. `row` is where the one with `marked-id` stands now, or
+    // after a change that a person made here the one to go on with. It is -1 if there is none, and when
+    // the screen or another list opens. `best` is the one to mark instead, and for whoever types.
+    public function settle(row: int, best: int, typing: bool) {
+        // The line for a new group stays marked while its name is written.
+        let stays = row >= 0 && (!typing || (self.by-hand && self.marked-id == "new"));
+        self.marked = stays ? row : best;
+        self.by-hand = self.by-hand && stays;
+        if typing || row < 0 {
+            self.notice = "";
+        }
+        if typing {
+            self.keys += 1;
+        } else if row < 0 || self.rows[self.marked].id != self.marked-id {
+            // Nobody went to this row, so it has to be seen first.
+            self.keys += 1;
+            self.turn += 1;
+        }
+        self.name-mark(row < 0);
+        if typing {
+            self.go-on();
+        }
+    }
+
+    // Does a command of the key map by its id. False means that it has no place here, and the frame is
+    // not to do it for the clips either. `held` is for a key that repeats.
+    public function run(command: string, held: bool) -> bool {
+        let by = Moves.scroll(command, self.text-view);
+        if by != 0px {
+            self.text-y = (self.text-y + by).clamp(min(0px, self.text-view - self.text-height), 0px);
+            return true;
+        }
+        if self.step != GroupStep.pick {
+            return false;
+        }
+        let row = Moves.row(command, self.marked, self.rows.length, self.page);
+        let action = command == "delete" ? "delete-group" : command;
+        if row >= 0 {
+            self.notice = "";
+            self.go-to(row);
+            self.keys += 1;
+            // A key that is still held was meant for what stood there before.
+            if !held {
+                self.go-on();
+            }
+        } else if command == "paste" {
+            if !held {
+                self.choose(self.marked-id);
+            }
+        } else if action == "new-group" || action == "rename-group" || action == "move-group" || action == "delete-group" {
+            if !held {
+                self.do(action);
+            }
+        } else {
+            return false;
+        }
+        return true;
+    }
+
+    public function choose(id: string) {
+        if !self.too-soon && !id.is-empty {
+            self.notice = "";
+            self.wait();
+            self.chosen(id);
+        }
+    }
+
+    public function do(action: string) {
+        if !self.too-soon && !self.marked-id.is-empty {
+            self.notice = "";
+            self.wait();
+            self.act(action, self.marked-id);
+        }
+    }
+
+    public function answer(with-clips: bool) {
+        if !self.too-soon {
+            self.wait();
+            self.answered(self.asked-id, with-clips);
+        }
+    }
+
+    public function go-to(row: int) {
+        self.by-hand = true;
+        self.marked = row;
+        self.name-mark(false);
+    }
+
+    // The store may take a while, and until it answers nothing on the screen has changed.
+    function wait() {
+        self.turn += 1;
+    }
+
+    // A person did something that only makes sense for what stands there now, so they have seen it.
+    public function go-on() {
+        self.seen = self.turn;
+    }
+
+    function name-mark(anew: bool) {
+        let id = self.marked < self.rows.length ? self.rows[self.marked].id : "";
+        if anew || id != self.marked-id {
+            self.marked-id = id;
+            self.moved(id);
+        }
+    }
+}
+
+// A button that says beside it what it does, because a person has to know before pressing it.
+component Answer inherits VerticalLayout {
+    in property <Help> help;
+    // The words stand below the button, where there is no room beside it.
+    in property <bool> stacked;
+    // As wide as the widest button, so that what they do starts at one line.
+    in property <length> column;
+    out property <length> button-width: button.preferred-width;
+    // The place of the button in the window.
+    out property <length> top: button.absolute-position.y;
+    out property <bool> focused: button.focused;
+    callback chosen();
+
+    public function take-focus() {
+        button.focus();
+    }
+
+    HorizontalLayout {
+        alignment: root.stacked ? start : stretch;
+        spacing: 2 * Theme.gap;
+
+        VerticalLayout {
+            width: root.column;
+            alignment: start;
+
+            button := Button {
+                help: root.help;
+                describes-itself: true;
+                chosen => { root.chosen(); }
+            }
+        }
+
+        if !root.stacked: VerticalLayout {
+            horizontal-stretch: 1;
+            // Level with the word in the button.
+            padding-top: 7px;
+
+            Paragraph {
+                accessible-role: none;
+                text: root.help.description;
+                quiet: true;
+            }
+        }
+    }
+
+    if root.stacked: Paragraph {
+        accessible-role: none;
+        text: root.help.description;
+        quiet: true;
+    }
+}
+
+export component GroupsScreen inherits Rectangle {
+    // The frame's search field is to take the focus. It finds the groups, as it finds the clips.
+    callback search();
+
+    property <PickRow> now: Groups.rows[Groups.marked];
+    property <GroupStep> step: Groups.step;
+    property <string> marked-id: Groups.marked-id;
+    property <int> turn: Groups.turn;
+
+    changed step => {
+        if self.step == GroupStep.pick {
+            Groups.text-y = 0;
+            root.search();
+        }
+    }
+    // The line in focus may have gone with the group that it was for.
+    changed marked-id => {
+        if self.step == GroupStep.pick {
+            root.search();
+        }
+    }
+    changed turn => { pause.restart(); }
+
+    // The other steps take the focus themselves.
+    public function open() {
+        list.come-back();
+        if Groups.step == GroupStep.pick {
+            root.search();
+        }
+    }
+
+    pause := Timer {
+        interval: Groups.pause;
+        running: Groups.too-soon;
+        triggered => { Groups.seen = Groups.turn; }
+    }
+
+    // Pushes the rest down for as long as there is something to say.
+    above := VerticalLayout {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: self.preferred-height;
+
+        if !Groups.notice.is-empty: VerticalLayout {
+            VerticalLayout {
+                padding: Theme.gap;
+                padding-left: Theme.edge;
+                padding-right: 2 * Theme.gap;
+
+                Paragraph {
+                    text: Groups.notice;
+                    accessible-live-region: polite;
+                }
+            }
+
+            Rectangle {
+                height: 1px;
+                background: Theme.line;
+            }
+        }
+    }
+
+    list := PickList {
+        x: 0;
+        y: above.height;
+        // A whole number of pixels keeps the line beside it sharp, as in the list of clips.
+        width: round(0.4 * root.width / 1phx) * 1phx;
+        height: root.height - self.y;
+        name: Groups.name;
+        rows: Groups.rows;
+        marked: Groups.marked;
+        deepest: Groups.deepest;
+        keys: Groups.keys;
+        init => { Groups.page = self.page; }
+        changed page => { Groups.page = self.page; }
+        nothing: Groups.nothing;
+        locked: Groups.step != GroupStep.pick;
+        picked(row) => {
+            Groups.go-to(row);
+            root.search();
+        }
+        chosen(row) => { Groups.choose(Groups.rows[row].id); }
+    }
+
+    line := Rectangle {
+        x: list.width;
+        y: list.y;
+        width: 1px;
+        height: list.height;
+        background: Theme.line;
+    }
+
+    side := FocusScope {
+        x: line.x + line.width + 20px;
+        y: list.y + Theme.gap;
+        width: parent.width - self.x;
+        height: parent.height - self.y;
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+        // In the field for a name, a space is a letter.
+        capture-key-pressed(event) => {
+            let naming = Groups.step == GroupStep.name;
+            if naming && !event.repeat && event.text != Key.Return && event.text != Key.Tab && event.text != Key.Backtab {
+                Groups.go-on();
+            }
+            let acts = event.text == Key.Return || (event.text == " " && !naming);
+            return Groups.too-soon && acts ? accept : reject;
+        }
+
+        pane := PickPane {
+            source: Groups.title;
+            subject: Groups.marked-id;
+            content-y <=> Groups.text-y;
+            init => {
+                Groups.text-view = self.view;
+                Groups.text-height = self.content-height;
+            }
+            changed view => { Groups.text-view = self.view; }
+            changed content-height => { Groups.text-height = self.content-height; }
+
+            if Groups.step == GroupStep.pick && Groups.rows.length > 0: VerticalLayout {
+                spacing: Theme.gap;
+
+                VerticalLayout {
+                    padding-left: Theme.gap;
+                    padding-right: Theme.gap;
+                    spacing: 4px;
+
+                    Paragraph {
+                        text: root.now.label;
+                        rtl: root.now.rtl;
+                        max-lines: 4;
+                    }
+
+                    if !root.now.text.is-empty: Paragraph {
+                        text: root.now.text;
+                        quiet: true;
+                    }
+
+                    if !root.now.place.is-empty: Paragraph {
+                        text: root.now.place;
+                        quiet: true;
+                    }
+                }
+
+                VerticalLayout {
+                    for action in Groups.actions: Link {
+                        help: action.help;
+                        state: action.key;
+                        opened => {
+                            // The release of a click that went down on something else, which is gone
+                            // now. This line did not see it go down, and so did not take the focus.
+                            if self.pointed && !self.focused {
+                                return;
+                            }
+                            // This line may be gone after it. The next step takes the focus from there.
+                            root.search();
+                            Groups.do(action.id);
+                        }
+                        changed focused => {
+                            if self.focused {
+                                pane.show(self.absolute-position.y, self.height);
+                            }
+                        }
+                    }
+                }
+            }
+
+            if Groups.step == GroupStep.name: naming := VerticalLayout {
+                // Where the text stays when the focus leaves the field.
+                property <string> draft: Groups.old-name;
+                // The button did not get it taken. After Enter, the field itself says why.
+                property <bool> refused;
+
+                // A screen reader can press the button while the focus is still in the field.
+                function hand-over() {
+                    self.draft = field.accessible-value;
+                    if self.draft == Groups.old-name && !self.draft.is-empty {
+                        Groups.name-kept();
+                    } else if !Groups.named(self.draft) {
+                        self.refused = true;
+                        field.focus();
+                    }
+                }
+
+                spacing: Theme.gap;
+
+                field := TextLine {
+                    help: Groups.field;
+                    value: naming.draft;
+                    hint: Groups.hint;
+                    refusal: Groups.refusal;
+                    init => {
+                        Groups.text-y = 0;
+                        self.focus();
+                    }
+                    edited(text) => {
+                        naming.refused = false;
+                        naming.draft = text;
+                        // Without the focus it was not Enter, and nobody said yet that this is the name.
+                        return !self.focused || Groups.named(text);
+                    }
+                    accepted => {
+                        if Groups.step == GroupStep.name {
+                            naming.hand-over();
+                        }
+                    }
+                }
+
+                if naming.refused: VerticalLayout {
+                    padding-left: Theme.gap;
+                    padding-right: Theme.gap;
+
+                    Paragraph {
+                        text: Groups.refusal;
+                        accessible-live-region: polite;
+                    }
+                }
+
+                HorizontalLayout {
+                    padding-left: Theme.gap;
+                    padding-right: Theme.gap;
+                    alignment: space-between;
+
+                    Button {
+                        help: Groups.back;
+                        chosen => { Groups.left(); }
+                    }
+
+                    Button {
+                        help: Groups.done;
+                        chosen => { naming.hand-over(); }
+                    }
+                }
+            }
+
+            if Groups.step == GroupStep.ask: VerticalLayout {
+                property <length> column: max(keep.button-width, delete.button-width, stay.button-width);
+                property <bool> stacked: pane.width < self.column + 160px;
+                property <int> asked: Groups.asked;
+
+                padding-left: Theme.gap;
+                padding-right: Theme.gap;
+                spacing: Theme.gap;
+
+                // It may have been answered already, with the other button.
+                changed asked => {
+                    keep.take-focus();
+                    top.running = true;
+                }
+
+                // In a small window the answer in focus can be below the end. `focused` does not change
+                // for the first one, and its place is known only after the layout.
+                top := Timer {
+                    interval: 1ms;
+                    triggered => {
+                        self.running = false;
+                        Groups.text-y = 0;
+                        pane.show(keep.top, keep.height);
+                    }
+                }
+
+                for sentence in Groups.question: Paragraph {
+                    text: sentence;
+                    max-lines: 4;
+                    accessible-live-region: polite;
+                }
+
+                keep := Answer {
+                    help: Groups.keep-clips;
+                    column: parent.column;
+                    stacked: parent.stacked;
+                    init => { self.take-focus(); }
+                    chosen => { Groups.answer(false); }
+                    changed focused => {
+                        if self.focused {
+                            pane.show(self.top, self.height);
+                        }
+                    }
+                }
+
+                delete := Answer {
+                    help: Groups.delete-clips;
+                    column: parent.column;
+                    stacked: parent.stacked;
+                    chosen => { Groups.answer(true); }
+                    changed focused => {
+                        if self.focused {
+                            pane.show(self.top, self.height);
+                        }
+                    }
+                }
+
+                stay := Answer {
+                    help: Groups.back;
+                    column: parent.column;
+                    stacked: parent.stacked;
+                    chosen => { Groups.left(); }
+                    changed focused => {
+                        if self.focused {
+                            pane.show(self.top, self.height);
+                        }
+                    }
+                }
+            }
+        }
+
+        // Clicks end here until the pause is over, and one that began in it does not act after it. The
+        // lines begin a little before the text above them.
+        TouchArea {
+            x: -Theme.gap;
+            width: parent.width + Theme.gap;
+            enabled: Groups.too-soon || self.pressed;
+        }
+    }
+}

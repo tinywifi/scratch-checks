@@ -1,0 +1,1052 @@
+import { Theme } from "theme.slint";
+import { Describe, Described, Help } from "describe.slint";
+import { Button, Calm, Keys, Label, Notice, QuietLabel, Switch, Table, TextLine } from "parts.slint";
+import { Fade, ScrollMark } from "list.slint";
+
+// Where the text of a page begins: where that of a clip does, or earlier in a narrow window, so
+// that no word is cut for the sake of an empty column.
+export global Column {
+    public pure function start(width: length) -> length {
+        return width < 560px ? 2 * Theme.gap : Theme.edge;
+    }
+}
+
+// A sentence, or several, at the left edge of the controls.
+export component Words inherits VerticalLayout {
+    in property <string> text;
+    in property <color> ink: Theme.text;
+    // For what happened, not for a question and not for what always stands there.
+    in property <bool> live;
+
+    vertical-stretch: 0;
+    padding: Theme.gap;
+    padding-top: 4px;
+    padding-bottom: 4px;
+
+    Label {
+        text: root.text;
+        color: root.ink;
+        wrap: word-wrap;
+        accessible-live-region: root.live ? polite : off;
+    }
+}
+
+// The buttons under a page: the way back at the left, what the page is for at the right.
+export component Buttons inherits HorizontalLayout {
+    vertical-stretch: 0;
+    padding: Theme.gap;
+    padding-bottom: 0;
+    spacing: Theme.gap;
+    alignment: space-between;
+}
+
+// A page that scrolls when the window is low, keeps the control in focus in sight, and says that it
+// goes on below.
+export component Page inherits Rectangle {
+    property <int> at: Describe.subject.id;
+    // It starts at its top, wherever the focus starts.
+    in property <bool> from-top;
+    property <bool> arrived;
+
+    // Brings a part of the page into view, given where it is in the window.
+    public function reveal(y: length, height: length) {
+        let top = y - self.absolute-position.y;
+        let under = top + height - self.height;
+        if top < 0 || under > 0 {
+            // It was asked for, so it is not taken back.
+            settling.running = false;
+        }
+        if top < 0 {
+            view.content-y -= top;
+        } else if under > 0 {
+            view.content-y -= min(under, top);
+        }
+    }
+
+    changed at => {
+        // A control higher than the page is a list, which brings its own row into view.
+        if Describe.for-pointer || self.at == 0 || Describe.subject.height > self.height {
+            return;
+        }
+        if root.from-top && !root.arrived {
+            root.arrived = true;
+            return;
+        }
+        root.reveal(Describe.subject.y, Describe.subject.height);
+    }
+
+    settling := Timer {
+        interval: 500ms;
+        running: root.from-top;
+        triggered => { self.running = false; }
+    }
+
+    view := Flickable {
+        mouse-drag-pan-enabled: false;
+        // Slint scrolls to what gets the focus, smoothly, so this has to take it back for a moment.
+        changed content-y => {
+            if settling.running {
+                self.content-y = 0;
+            }
+        }
+        content-width: self.width;
+        content-height: max(self.height, body.preferred-height);
+
+        body := VerticalLayout {
+            x: 0;
+            width: view.width;
+            alignment: start;
+            // The controls have a gap of their own before their text. The scroll mark has the right.
+            padding-left: Column.start(root.width) - Theme.gap;
+            padding-right: Theme.rail;
+            padding-top: Theme.gap;
+            padding-bottom: Theme.gap;
+
+            @children
+        }
+    }
+
+    Fade {
+        content: view.content-height;
+        offset: view.content-y;
+        spare: Theme.gap;
+    }
+
+    ScrollMark {
+        view: view.height;
+        content: view.content-height;
+        offset <=> view.content-y;
+        spare: Theme.gap;
+        inset: 3px;
+    }
+}
+
+// Puts the focus where a page starts, when it appears and when the frame asks again.
+export component Begin inherits Rectangle {
+    in property <int> ask;
+    // Of the list the page is about.
+    in property <bool> empty;
+    callback go();
+
+    width: 0;
+    height: 0;
+    changed ask => { later.running = true; }
+    changed empty => { later.running = true; }
+
+    later := Timer {
+        interval: 1ms;
+        running: true;
+        triggered => {
+            self.running = false;
+            root.go();
+        }
+    }
+}
+
+export struct SyncRow {
+    id: string,
+    title: string,
+    note: string,
+    below: string,
+    // It cannot be chosen, and `below` says why.
+    off: bool,
+}
+
+// Computers, one under the other. The list has the focus, and the arrows move in it.
+component Computers inherits Described {
+    in property <[SyncRow]> rows;
+    // A row opens a page.
+    in property <bool> opens-page;
+    // How far a row reaches to the left of the controls, as a row of the list of clips does.
+    in property <length> hang;
+    // The id of the marked row. The mark belongs to it, wherever the row goes.
+    in-out property <string> marked;
+    // The place of an id in the rows, or less than 0.
+    callback place(id: string) -> int;
+    callback picked(id: string);
+    // Where the marked row is in the window, so that the page can bring it into view.
+    callback shown(y: length, height: length);
+
+    property <int> current;
+    // Enter does nothing for a moment after the marked computer went away.
+    property <bool> paused;
+    property <int> count: root.rows.length;
+    property <bool> astray: root.count > 0 && (root.current >= root.count || root.rows[root.current].id != root.marked);
+
+    names-itself: true;
+    focused: scope.has-focus;
+    forward-focus: scope;
+    head: Theme.row;
+
+    accessible-role: list;
+    accessible-label: root.help.label;
+    accessible-description: root.spoken;
+    accessible-item-count: root.rows.length;
+    accessible-delegate-focus: root.current;
+
+    function settle() {
+        if !root.astray {
+            return;
+        }
+        let found = root.marked == "" ? -1 : root.place(root.marked);
+        if found >= 0 && found < root.count && root.rows[found].id == root.marked {
+            root.current = found;
+            return;
+        }
+        // Only -1 says that it is gone. Any other wrong answer marks nothing, so that no clip goes
+        // to a computer that nobody chose.
+        if root.marked != "" && found != -1 {
+            root.current = -1;
+            return;
+        }
+        // It is gone, and the mark goes to its neighbour.
+        if root.marked != "" {
+            root.paused = true;
+            pause.restart();
+        }
+        root.current = max(0, min(root.current, root.count - 1));
+        root.marked = root.rows[root.current].id;
+    }
+
+    function mark(index: int) {
+        if root.count > 0 {
+            root.current = max(0, min(index, root.count - 1));
+            root.marked = root.rows[root.current].id;
+        }
+    }
+
+    function pick() {
+        root.settle();
+        if !root.paused && root.current >= 0 && root.current < root.count && !root.rows[root.current].off {
+            root.marked = root.rows[root.current].id;
+            root.picked(root.marked);
+        }
+    }
+
+    changed astray => { root.settle(); }
+    init => { root.settle(); }
+
+    pause := Timer {
+        interval: Describe.pause;
+        running: root.paused;
+        triggered => { root.paused = false; }
+    }
+
+    scope := FocusScope {
+        focus-on-click: false;
+        key-pressed(event) => {
+            root.settle();
+            if Keys.press(event) {
+                if !event.repeat {
+                    root.pick();
+                }
+            } else if event.text == Key.UpArrow && Keys.alone(event) {
+                root.mark(root.current - 1);
+            } else if event.text == Key.DownArrow && Keys.alone(event) {
+                root.mark(root.current + 1);
+            } else if event.text == Key.PageUp && Keys.alone(event) {
+                root.mark(root.current - 5);
+            } else if event.text == Key.PageDown && Keys.alone(event) {
+                root.mark(root.current + 5);
+            } else if event.text == Key.Home && Keys.alone(event) {
+                root.mark(0);
+            } else if event.text == Key.End && Keys.alone(event) {
+                root.mark(root.count - 1);
+            } else {
+                return reject;
+            }
+            Describe.close();
+            return accept;
+        }
+
+        VerticalLayout {
+            for row[index] in root.rows: line := Rectangle {
+                property <bool> chosen: index == root.current && scope.has-focus;
+                property <color> ink: self.chosen ? Theme.on-accent : row.off ? Theme.quiet : Theme.text;
+                property <color> faint: self.chosen ? Theme.on-accent : Theme.quiet;
+
+                changed chosen => {
+                    if self.chosen {
+                        root.shown(self.absolute-position.y, self.height);
+                    }
+                }
+
+                accessible-role: list-item;
+                accessible-label: row.title;
+                accessible-description: row.below + " " + row.note;
+                accessible-enabled: !row.off;
+                accessible-item-index: index;
+                accessible-item-selectable: true;
+                accessible-item-selected: index == root.current;
+                accessible-action-default => {
+                    root.mark(index);
+                    root.pick();
+                }
+
+                Rectangle {
+                    x: -root.hang;
+                    width: parent.width + root.hang;
+                    border-radius: Theme.radius;
+                    background: line.chosen ? Theme.accent : touch.has-hover ? Theme.hover : transparent;
+                    border-width: line.chosen ? Theme.accent-border : 0px;
+                    border-color: Theme.outline-ink;
+
+                    touch := TouchArea {
+                        clicked => {
+                            scope.focus();
+                            root.mark(index);
+                            root.pick();
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    padding: Theme.gap;
+                    padding-top: 6px;
+                    padding-bottom: 6px;
+                    spacing: 2px;
+
+                    HorizontalLayout {
+                        spacing: Theme.gap;
+
+                        Label {
+                            accessible-role: none;
+                            horizontal-stretch: 1;
+                            text: row.title;
+                            color: line.ink;
+                        }
+
+                        QuietLabel {
+                            accessible-role: none;
+                            text: row.note;
+                            color: line.faint;
+                        }
+
+                        if root.opens-page: Label {
+                            accessible-role: none;
+                            text: "\u{203a}";
+                            color: line.faint;
+                        }
+                    }
+
+                    if !row.below.is-empty: QuietLabel {
+                        accessible-role: none;
+                        text: row.below;
+                        color: line.faint;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+        }
+    }
+}
+
+export struct SyncAddress {
+    address: string,
+    // What the system calls the connection, such as Wi-Fi. Empty if that is not known.
+    connection: string,
+}
+
+// What a person reads aloud or copies by eye: large, and each on its own line.
+component Loud inherits VerticalLayout {
+    in property <string> name;
+    in property <[SyncAddress]> values;
+
+    padding: Theme.gap;
+    padding-top: 4px;
+    padding-bottom: 4px;
+
+    QuietLabel {
+        accessible-role: none;
+        text: root.name;
+    }
+
+    for value in root.values: HorizontalLayout {
+        alignment: start;
+        spacing: 2 * Theme.gap;
+
+        Text {
+            text: value.address;
+            color: Theme.text;
+            font-family: Theme.code-font;
+            font-size: 2 * Theme.body;
+            accessible-label: root.name + " " + value.address + (value.connection.is-empty ? "" : ", " + value.connection);
+        }
+
+        QuietLabel {
+            accessible-role: none;
+            text: value.connection;
+        }
+    }
+}
+
+export enum SyncPage { off, list, computer, forget, role, offering, typing, message, send-to, warning, sending }
+
+export enum SyncSwitch { send-text, send-images, send-files, every-copy, receive-text, receive-images, receive-files }
+
+export enum SyncField { address, port, code }
+
+export struct SyncComputer {
+    id: string,
+    name: string,
+    reached: string,
+    // Empty if nothing is sent to it at all.
+    every-copy: string,
+    send-text: bool,
+    send-images: bool,
+    send-files: bool,
+    every-copy-on: bool,
+    receive-text: bool,
+    receive-images: bool,
+    receive-files: bool,
+}
+
+// Not `Sync`, which in Rust is a trait that every file has in scope.
+export global Syncing {
+    in property <SyncPage> page;
+
+    // Off.
+    in property <string> off-words;
+    in property <Help> sync-help;
+
+    // The list.
+    pure callback computer-place(id: string) -> int;
+    in property <string> notice;
+    // No label: no button.
+    in property <Help> folder-help;
+    in property <Help> list-help;
+    in property <[SyncRow]> computers;
+    in property <string> empty;
+    in property <Help> pair-help;
+
+    // One computer.
+    in property <SyncComputer> computer;
+    in property <Help> name-help;
+    in property <Help> send-help;
+    // Text, images, files.
+    in property <[Help]> send-kinds;
+    in property <Help> every-copy-help;
+    in property <Help> receive-help;
+    in property <[Help]> receive-kinds;
+    in property <Help> forget-help;
+    in property <string> forget-question;
+    // The one computer a question is about, set together with its text.
+    in-out property <string> asked;
+    in property <Help> forget-yes-help;
+    in property <Help> cancel-help;
+    in property <Help> back-help;
+
+    // Pairing.
+    in property <string> role-words;
+    in property <Help> show-help;
+    in property <Help> enter-help;
+    in property <string> addresses-label;
+    in property <[SyncAddress]> addresses;
+    in property <Help> port-help;
+    in property <string> port-shown;
+    in property <Help> code-help;
+    in property <string> code-shown;
+    in property <string> offer-hint;
+    in property <string> offer-waiting;
+    in property <Help> address-help;
+    in-out property <string> address;
+    in-out property <string> port;
+    in-out property <string> code;
+    in property <string> address-wrong;
+    in property <string> port-wrong;
+    in property <string> code-wrong;
+    in property <Help> join-help;
+    // Until all three fields hold something that can be used.
+    in property <bool> join-locked;
+
+    // A sentence with what to do next: waiting, done, failed or a send that ended.
+    in property <string> message;
+    // Something is under way, and the button stops it.
+    in property <bool> busy;
+    // No label: no button. It is never the one in focus, so no code is made again by itself.
+    in property <Help> again-help;
+
+    // Send to.
+    in property <Help> target-help;
+    // `below` says what of the selection stays here.
+    in property <[SyncRow]> targets;
+    pure callback target-place(id: string) -> int;
+    // "Send to {name}", above the warning.
+    in property <string> warning-to;
+    in property <string> warning;
+    in property <Help> anyway-help;
+    in property <string> sending;
+
+    // The computer that the keys work on, for the footer and the key for one computer.
+    in-out property <string> marked;
+    in-out property <string> marked-target;
+    // Goes up when the frame asks for the focus.
+    in-out property <int> opens;
+
+    callback turn(on: bool);
+    callback open-computer(id: string);
+    callback open-folder();
+    callback rename(id: string, name: string);
+    callback switched(id: string, which: SyncSwitch, on: bool);
+    callback ask-forget(id: string);
+    callback forget(id: string);
+    callback pair();
+    callback show-code();
+    callback enter-code();
+    // The field holds the text by now. The answer is in the three `-wrong` properties.
+    callback typed(field: SyncField, text: string);
+    callback join();
+    callback again();
+    // One page back: from a computer, a question or pairing. A pairing that runs ends with it.
+    callback back();
+    callback pick(id: string);
+    callback send-anyway(id: string);
+    callback cancel-send();
+
+    // For the frame's Esc. False if the screen has nothing to stop or to step back from.
+    public function escape() -> bool {
+        if self.page == SyncPage.sending {
+            self.cancel-send();
+        } else if self.page == SyncPage.off || self.page == SyncPage.list || self.page == SyncPage.send-to {
+            return false;
+        } else {
+            self.back();
+        }
+        return true;
+    }
+}
+
+component Off inherits Page {
+    from-top: true;
+
+    Begin {
+        ask: Syncing.opens;
+        go => { turn.focus(); }
+    }
+
+    Words { text: Syncing.off-words; }
+
+    turn := Switch {
+        help: Syncing.sync-help;
+        on: false;
+        edited(on) => { Syncing.turn(on); }
+    }
+}
+
+component List inherits Page {
+    // A notice stands at the top.
+    from-top: true;
+
+    Begin {
+        ask: Syncing.opens;
+        empty: Syncing.computers.length == 0;
+        go => {
+            if Syncing.computers.length > 0 {
+                computers.focus();
+            } else {
+                pair.focus();
+            }
+        }
+    }
+
+    Switch {
+        help: Syncing.sync-help;
+        on: true;
+        edited(on) => { Syncing.turn(on); }
+    }
+
+    if !Syncing.notice.is-empty: Notice {
+        text: Syncing.notice;
+        fresh: true;
+    }
+
+    if !Syncing.folder-help.label.is-empty: Buttons {
+        padding-top: 0;
+
+        Button {
+            help: Syncing.folder-help;
+            chosen => { Syncing.open-folder(); }
+        }
+    }
+
+    if Syncing.computers.length == 0: Words { text: Syncing.empty; }
+
+    computers := Computers {
+        visible: Syncing.computers.length > 0;
+        help: Syncing.list-help;
+        rows: Syncing.computers;
+        opens-page: true;
+        hang: Column.start(root.width) - 2 * Theme.gap;
+        marked <=> Syncing.marked;
+        place(id) => { return Syncing.computer-place(id); }
+        picked(id) => { Syncing.open-computer(id); }
+        shown(y, height) => { root.reveal(y, height); }
+    }
+
+    Buttons {
+        pair := Button {
+            help: Syncing.pair-help;
+            primary: true;
+            chosen => { Syncing.pair(); }
+        }
+    }
+}
+
+component Computer inherits Page {
+    Begin {
+        ask: Syncing.opens;
+        go => { name.focus(); }
+    }
+
+    name := TextLine {
+        help: {
+            label: Syncing.name-help.label,
+            // When it was reached stands with the name, small and quiet.
+            description: Syncing.computer.reached,
+        };
+        value: Syncing.computer.name;
+        edited(text) => {
+            Syncing.rename(Syncing.computer.id, text);
+            return true;
+        }
+    }
+
+    Table {
+        help: Syncing.send-help;
+
+        Switch {
+            help: Syncing.send-kinds[0];
+            on: Syncing.computer.send-text;
+            edited(on) => { Syncing.switched(Syncing.computer.id, SyncSwitch.send-text, on); }
+        }
+
+        Switch {
+            help: Syncing.send-kinds[1];
+            on: Syncing.computer.send-images;
+            edited(on) => { Syncing.switched(Syncing.computer.id, SyncSwitch.send-images, on); }
+        }
+
+        Switch {
+            help: Syncing.send-kinds[2];
+            on: Syncing.computer.send-files;
+            edited(on) => { Syncing.switched(Syncing.computer.id, SyncSwitch.send-files, on); }
+        }
+    }
+
+    // Without anything to send there is nothing for it to do.
+    if !Syncing.computer.every-copy.is-empty: Switch {
+        help: {
+            label: Syncing.every-copy-help.label,
+            // Says what stays here, which the general description does only in part.
+            description: Syncing.computer.every-copy,
+            cost: Syncing.every-copy-help.cost,
+        };
+        on: Syncing.computer.every-copy-on;
+        edited(on) => { Syncing.switched(Syncing.computer.id, SyncSwitch.every-copy, on); }
+    }
+
+    Table {
+        help: Syncing.receive-help;
+
+        Switch {
+            help: Syncing.receive-kinds[0];
+            on: Syncing.computer.receive-text;
+            edited(on) => { Syncing.switched(Syncing.computer.id, SyncSwitch.receive-text, on); }
+        }
+
+        Switch {
+            help: Syncing.receive-kinds[1];
+            on: Syncing.computer.receive-images;
+            edited(on) => { Syncing.switched(Syncing.computer.id, SyncSwitch.receive-images, on); }
+        }
+
+        Switch {
+            help: Syncing.receive-kinds[2];
+            on: Syncing.computer.receive-files;
+            edited(on) => { Syncing.switched(Syncing.computer.id, SyncSwitch.receive-files, on); }
+        }
+    }
+
+    // What "Forget" does, before it is pressed. The button has it for a screen reader.
+    VerticalLayout {
+        padding: Theme.gap;
+        padding-bottom: 0;
+
+        QuietLabel {
+            accessible-role: none;
+            text: Syncing.forget-help.description;
+            wrap: word-wrap;
+        }
+    }
+
+    Buttons {
+        Button {
+            help: Syncing.back-help;
+            chosen => { Syncing.back(); }
+        }
+
+        Button {
+            help: { label: Syncing.forget-help.label, cost: Syncing.forget-help.cost };
+            accessible-description: Syncing.forget-help.description;
+            chosen => { Syncing.ask-forget(Syncing.computer.id); }
+        }
+    }
+}
+
+component Forget inherits Page {
+    from-top: true;
+
+    Begin {
+        ask: Syncing.opens;
+        go => { cancel.focus(); }
+    }
+
+    Words { text: Syncing.forget-question; }
+
+    Buttons {
+        cancel := Button {
+            help: Syncing.cancel-help;
+            accessible-description: Syncing.forget-question;
+            chosen => { Syncing.back(); }
+        }
+
+        Button {
+            help: Syncing.forget-yes-help;
+            locked: Syncing.computer.id.is-empty;
+            chosen => { Syncing.forget(Syncing.computer.id); }
+        }
+    }
+}
+
+component Role inherits Page {
+    Begin {
+        ask: Syncing.opens;
+        go => { show.focus(); }
+    }
+
+    Words { text: Syncing.role-words; }
+
+    Buttons {
+        HorizontalLayout {
+            spacing: Theme.gap;
+            alignment: start;
+
+            show := Button {
+                help: Syncing.show-help;
+                accessible-description: Syncing.role-words;
+                chosen => { Syncing.show-code(); }
+            }
+
+            Button {
+                help: Syncing.enter-help;
+                accessible-description: Syncing.role-words;
+                chosen => { Syncing.enter-code(); }
+            }
+        }
+    }
+}
+
+component Offering inherits Page {
+    from-top: true;
+
+    Begin {
+        ask: Syncing.opens;
+        go => { cancel.focus(); }
+    }
+
+    // In a low window the addresses go beside the two numbers, so that the code stays in view.
+    property <bool> short: root.height < 320px;
+
+    if !root.short: Loud {
+        name: Syncing.code-help.label;
+        values: [{ address: Syncing.code-shown }];
+    }
+
+    if !root.short: Loud {
+        name: Syncing.addresses-label;
+        values: Syncing.addresses;
+    }
+
+    if !root.short: Loud {
+        name: Syncing.port-help.label;
+        values: [{ address: Syncing.port-shown }];
+    }
+
+    if root.short: HorizontalLayout {
+        alignment: start;
+        spacing: 2 * Theme.gap;
+
+        VerticalLayout {
+            Loud {
+                name: Syncing.code-help.label;
+                values: [{ address: Syncing.code-shown }];
+            }
+
+            Loud {
+                name: Syncing.port-help.label;
+                values: [{ address: Syncing.port-shown }];
+            }
+        }
+
+        VerticalLayout {
+            alignment: start;
+
+            Loud {
+                name: Syncing.addresses-label;
+                values: Syncing.addresses;
+            }
+        }
+    }
+
+    Words {
+        text: Syncing.offer-hint;
+        ink: Theme.quiet;
+    }
+
+    HorizontalLayout {
+        padding: Theme.gap;
+        padding-bottom: 0;
+        spacing: Theme.gap;
+        alignment: start;
+
+        VerticalLayout {
+            alignment: center;
+
+            Rectangle {
+                width: 6px;
+                height: 6px;
+                border-radius: 3px;
+                background: Theme.outline ? Theme.focus : Theme.accent;
+            }
+        }
+
+        QuietLabel { text: Syncing.offer-waiting; }
+    }
+
+    Buttons {
+        cancel := Button {
+            help: Syncing.cancel-help;
+            accessible-description: Syncing.offer-hint + " " + Syncing.offer-waiting;
+            chosen => { Syncing.back(); }
+        }
+    }
+}
+
+// Why a field is not good, under the field, which keeps what was typed.
+component Wrong inherits VerticalLayout {
+    in property <string> text;
+
+    padding-left: Theme.gap;
+    padding-right: Theme.gap;
+
+    Label {
+        text: root.text;
+        color: Theme.wrong;
+        wrap: word-wrap;
+        horizontal-alignment: right;
+        accessible-live-region: polite;
+    }
+}
+
+component Typing inherits Page {
+    Begin {
+        ask: Syncing.opens;
+        go => { address.focus(); }
+    }
+
+    address := TextLine {
+        help: Syncing.address-help;
+        value: Syncing.address;
+        edited(text) => {
+            Syncing.address = text;
+            Syncing.typed(SyncField.address, text);
+            return true;
+        }
+    }
+
+    if !Syncing.address-wrong.is-empty: Wrong { text: Syncing.address-wrong; }
+
+    TextLine {
+        help: Syncing.port-help;
+        value: Syncing.port;
+        edited(text) => {
+            Syncing.port = text;
+            Syncing.typed(SyncField.port, text);
+            return true;
+        }
+    }
+
+    if !Syncing.port-wrong.is-empty: Wrong { text: Syncing.port-wrong; }
+
+    TextLine {
+        help: Syncing.code-help;
+        value: Syncing.code;
+        edited(text) => {
+            Syncing.code = text;
+            Syncing.typed(SyncField.code, text);
+            return true;
+        }
+    }
+
+    if !Syncing.code-wrong.is-empty: Wrong { text: Syncing.code-wrong; }
+
+    Buttons {
+        Button {
+            help: Syncing.cancel-help;
+            chosen => { Syncing.back(); }
+        }
+
+        Button {
+            help: Syncing.join-help;
+            primary: true;
+            locked: Syncing.join-locked;
+            chosen => { Syncing.join(); }
+        }
+    }
+}
+
+component Message inherits Page {
+    Begin {
+        ask: Syncing.opens;
+        go => { done.focus(); }
+    }
+
+    Words {
+        text: Syncing.message;
+        live: true;
+    }
+
+    Buttons {
+        done := Button {
+            help: Syncing.busy ? Syncing.cancel-help : Syncing.back-help;
+            chosen => { Syncing.back(); }
+        }
+
+        if !Syncing.again-help.label.is-empty: Button {
+            help: Syncing.again-help;
+            chosen => { Syncing.again(); }
+        }
+    }
+}
+
+component SendTo inherits Page {
+    Begin {
+        ask: Syncing.opens;
+        empty: Syncing.targets.length == 0;
+        go => {
+            if Syncing.targets.length > 0 {
+                targets.focus();
+            } else {
+                pair.focus();
+            }
+        }
+    }
+
+    if Syncing.targets.length == 0: Words { text: Syncing.empty; }
+
+    targets := Computers {
+        visible: Syncing.targets.length > 0;
+        help: Syncing.target-help;
+        rows: Syncing.targets;
+        hang: Column.start(root.width) - 2 * Theme.gap;
+        marked <=> Syncing.marked-target;
+        place(id) => { return Syncing.target-place(id); }
+        picked(id) => { Syncing.pick(id); }
+        shown(y, height) => { root.reveal(y, height); }
+    }
+
+    Buttons {
+        visible: Syncing.targets.length == 0;
+
+        pair := Button {
+            help: Syncing.pair-help;
+            chosen => { Syncing.pair(); }
+        }
+    }
+}
+
+component Warning inherits Page {
+    from-top: true;
+
+    Begin {
+        ask: Syncing.opens;
+        go => { cancel.focus(); }
+    }
+
+    Words { text: Syncing.warning-to; }
+
+    Words { text: Syncing.warning; }
+
+    Buttons {
+        cancel := Button {
+            help: Syncing.cancel-help;
+            accessible-description: Syncing.warning-to + ". " + Syncing.warning;
+            chosen => { Syncing.back(); }
+        }
+
+        Button {
+            help: Syncing.anyway-help;
+            locked: Syncing.asked.is-empty;
+            chosen => { Syncing.send-anyway(Syncing.asked); }
+        }
+    }
+}
+
+component Sending inherits Page {
+    Begin {
+        ask: Syncing.opens;
+        go => { cancel.focus(); }
+    }
+
+    Words { text: Syncing.sending; }
+
+    Buttons {
+        cancel := Button {
+            help: Syncing.cancel-help;
+            accessible-description: Syncing.sending;
+            chosen => { Syncing.cancel-send(); }
+        }
+    }
+}
+
+export component SyncScreen inherits Rectangle {
+    public function open() {
+        Syncing.opens += 1;
+    }
+
+    property <SyncPage> page: Syncing.page;
+
+    background: Theme.surface;
+    // A page full of settings shows its descriptions in place.
+    init => { Describe.in-place = Syncing.page == SyncPage.computer; }
+    changed page => {
+        calm.restart();
+        if root.page != SyncPage.warning {
+            Syncing.asked = "";
+        }
+        Describe.forget();
+        Describe.in-place = Syncing.page == SyncPage.computer;
+        if root.page != SyncPage.typing {
+            Syncing.code = "";
+        }
+    }
+
+    // Nothing is confirmed for a moment after the page or its question has changed.
+    calm := Calm {
+        // Also a list that comes while "Send to" is open, which takes the place of the button.
+        page: Syncing.message + Syncing.warning-to + Syncing.warning + Syncing.forget-question
+            + (Syncing.page == SyncPage.send-to && Syncing.targets.length > 0 ? "list" : "");
+
+        if Syncing.page == SyncPage.off: Off { }
+        if Syncing.page == SyncPage.list: List { }
+        if Syncing.page == SyncPage.computer: Computer { }
+        if Syncing.page == SyncPage.forget: Forget { }
+        if Syncing.page == SyncPage.role: Role { }
+        if Syncing.page == SyncPage.offering: Offering { }
+        if Syncing.page == SyncPage.typing: Typing { }
+        if Syncing.page == SyncPage.message: Message { }
+        if Syncing.page == SyncPage.send-to: SendTo { }
+        if Syncing.page == SyncPage.warning: Warning { }
+        if Syncing.page == SyncPage.sending: Sending { }
+    }
+}

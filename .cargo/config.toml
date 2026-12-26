@@ -1,0 +1,12 @@
+# The cipher of SQLCipher is crates/core/src/cipher.rs. Without the first flag the build looks
+# for OpenSSL on Windows and quietly links another library elsewhere. The next two leave out
+# its log, which would print to standard error and the log of macOS. With the last one, two
+# databases can be opened for the first time at the same moment.
+# Forced, because flags from outside would bring the other library back.
+[env]
+LIBSQLITE3_FLAGS = { value = "-DSQLCIPHER_CRYPTO_CUSTOM=hoardling_sqlcipher_setup -DSQLCIPHER_OMIT_LOG -DSQLCIPHER_OMIT_LOG_DEVICE -DSQLITE_EXTRA_INIT_MUTEXED=sqlcipher_extra_init", force = true }
+
+# On Windows for ARM the cipher cannot find out by itself that the processor has AES, and
+# falls back to a much slower way.
+[target.aarch64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+aes"]

@@ -1,0 +1,983 @@
+import { Theme, LookName } from "theme.slint";
+import { Fade, ListView, ScrollMark } from "list.slint";
+import { Label, QuietLabel } from "parts.slint";
+import { TextTools } from "text.slint";
+import { SlipLine } from "marks.slint";
+
+export enum PreviewKind { nothing, prose, code, colour, image, files }
+
+// A part of a text that the search found, in bytes. cues::spans makes these.
+export struct Span {
+    start: int,
+    // Where its last letter starts.
+    last: int,
+    end: int,
+}
+
+export struct ClipRow {
+    // A decimal string keeps all 64 bits.
+    id: string,
+    source: string,
+    size: string,
+    // "14" and "m". Separate so that digits line up whatever the unit. There is room for a unit of one
+    // letter, in every language.
+    age: string,
+    age-unit: string,
+    // "14 minutes ago", for screen readers.
+    spoken-age: string,
+    line: string,
+    // In `line`, and empty without a search.
+    matches: [Span],
+    // The same as in the preview of the clip.
+    kind: PreviewKind,
+    // Of a clip that is one.
+    colour: color,
+    // Of a clip of files, how many there are besides the one in `line`: "4", "20+", or empty.
+    more: string,
+    pinned: bool,
+    // The first of the kept clips, or the first one after them. The app sets it, so that no row has
+    // to ask for the one before it.
+    starts-section: bool,
+    // One of several selected clips.
+    marked: bool,
+    thumbnail: image,
+    // What the clip has after `line`: its next line, how many files there are besides the ones shown, the
+    // RGB of a colour, or that it ends in a line break.
+    second: string,
+    // The names after the one in `line`, at most four.
+    files: [string],
+    // Of a web address, and empty for every other clip.
+    host: string,
+    // "1" for the clip that was picked first. Empty while fewer than two are picked.
+    order: string,
+    // In `source`.
+    source-matches: [Span],
+    // When it was copied, by the clock of the system. Only Workbench shows it and gets it.
+    time: string,
+    // Its first lines as a small picture. Only the look that draws paper slips gets them.
+    slips: [SlipLine],
+}
+
+// A part of the history that a person can open: everything, the kept clips, a kind of clips or a group.
+export struct Place {
+    // "all", "kept", "text", "code", "link", "image", "files", or the number of a group.
+    id: string,
+    label: string,
+    // Empty for a kind, and for every place during a search.
+    number: string,
+    depth: int,
+    group: bool,
+}
+
+// What the arrow keys move in.
+export enum KeysGoTo { clips, places, preview, actions }
+
+export struct PreviewFile {
+    name: string,
+    name-matches: [Span],
+    folder: string,
+    folder-matches: [Span],
+}
+
+export struct PreviewData {
+    kind: PreviewKind,
+    source: string,
+    detail: string,
+    // "Match 3 of 8".
+    position: string,
+    text: string,
+    // In `text`.
+    matches: [Span],
+    // Text that starts from the right, which Slint would leave at the left edge.
+    rtl: bool,
+    colour: color,
+    image: image,
+    files: [PreviewFile],
+    // The first one that has a match.
+    first-file: int,
+}
+
+// A text with every line as long as it is shown.
+export struct WrappedCode {
+    text: string,
+    matches: [Span],
+}
+
+export struct KeyHint {
+    // Of the command, for `Clips.command`.
+    id: string,
+    key: string,
+    action: string,
+    // The words of the command, to be shown on hover.
+    label: string,
+    description: string,
+}
+
+export global Clips {
+    // Set a new model for every search, which goes back to the selection. For any other change, change
+    // the model in place: a list that a person has scrolled then stays where it is.
+    in-out property <[ClipRow]> rows;
+    // With several clips marked, this is the one that was picked last, and it is one of them.
+    in-out property <int> selected;
+    // "12 / 140" for a search, and empty otherwise. The app writes it, because a search may
+    // stop counting: "200+ / 14,000".
+    in-out property <string> count;
+    // What a screen reader is told instead of the selected clip while it is not empty: "12 matches" half
+    // a second after the last key of a search, and "3 clips selected" when the marks change. Moving on
+    // with an arrow key or the mouse empties it.
+    in-out property <string> status;
+    in-out property <PreviewData> preview;
+    in-out property <physical-length> preview-width;
+    in-out property <physical-length> preview-height;
+    in-out property <string> notice;
+    // The rows are still being looked up, so an empty list means nothing yet.
+    in-out property <bool> loading;
+    // Why an empty list without a search is empty, where "Nothing copied yet" would not be true.
+    in-out property <string> empty-text;
+    // What the footer shows while there is no notice, the most important first. Without room for all
+    // of them, the last ones are left out.
+    in-out property <[KeyHint]> keys;
+    // What Enter does now, with the program that gets the clip. `keys` has the other commands.
+    in-out property <KeyHint> primary: { id: "paste", action: @tr("Paste") };
+    // The selected clips in the order they were picked, and empty while fewer than two are.
+    in-out property <[ClipRow]> picked;
+    // How many clips there are, and how many of them are kept. Empty during a search.
+    in-out property <string> total;
+    in-out property <string> kept;
+    // The last kept clip of the first page, when there are more of them than it shows.
+    in-out property <string> more-kept-at;
+    in-out property <[Place]> places;
+    // The one whose clips are shown, and the one that the arrow keys are at.
+    in-out property <string> place: "all";
+    in-out property <string> place-marked;
+    // What a place is called, for screen readers.
+    pure callback name-of-place(id: string) -> string;
+    callback visit(id: string);
+    in-out property <KeysGoTo> keys-go-to;
+    // Glide, Still and Inset show the places only then. The model is always there.
+    out property <bool> places-open: root.keys-go-to == KeysGoTo.places || root.place != "all";
+    // While the arrow keys move in the actions: -1 is `primary`, and from 0 on they are in `keys`.
+    in-out property <int> action: -1;
+    out property <bool> at-primary: root.keys-go-to == KeysGoTo.actions && root.action < 0 && root.answer < 0;
+    // The buttons of the notice. The first one of a question is Cancel, and nothing else works until it
+    // is answered.
+    in-out property <[KeyHint]> answers;
+    in-out property <int> answer: -1;
+    in-out property <bool> question;
+    callback answered(index: int);
+    // Each look sets it while the pointer is on its notice.
+    in-out property <bool> notice-pointed;
+    // Somebody reads the notice or is about to use it, so its time stands still.
+    out property <bool> reading: root.held || root.notice-pointed || root.answer >= 0;
+    callback reading-changed();
+    changed reading => { root.reading-changed(); }
+    changed question => { root.answer = root.question ? 0 : -1; }
+    // The large preview was asked for, in the looks that have none beside the list.
+    in-out property <bool> previewing;
+    // It stands beside the menu, so the rows stay in sight.
+    in-out property <bool> preview-beside;
+    // It takes the place of the rows.
+    out property <bool> large: root.previewing && !root.preview-beside && root.rows.length > 0;
+    // Workbench has the places beside the rows while it is wide.
+    in-out property <bool> places-beside;
+    // Something stands over the rows, so their digits are out of sight.
+    out property <bool> covered: root.large
+        || (root.keys-go-to == KeysGoTo.places && (Theme.look == LookName.sheet || Theme.look == LookName.menu
+            || (Theme.look == LookName.workbench && !root.places-beside)))
+        || (root.keys-go-to == KeysGoTo.actions && (Theme.look == LookName.menu || Theme.look == LookName.still
+            || Theme.look == LookName.inset));
+    in-out property <bool> pointer-down;
+    // Rows keep their places while a hand is on them. The app holds new rows and sentences back.
+    out property <bool> held: root.control-held || root.picking || root.pointer-down;
+    callback released();
+    changed held => {
+        if !root.held {
+            root.released();
+        }
+    }
+    // The words and the key of the button for the settings. cues::key_hint makes them.
+    in-out property <KeyHint> settings: { label: @tr("Settings") };
+    // What the first nine rows on screen show in the place of their age while Control or Cmd is held,
+    // an empty text for a row without a key.
+    in-out property <[string]> row-keys;
+    callback chosen(index: int, plain: bool);
+    callback removed(index: int);
+    // A person clicked a row or moved the selection, with Shift to stretch it and Control or Cmd to
+    // add to it. It also comes when the row stays the same, and never for a change by the app.
+    callback moved(index: int, modifiers: KeyboardModifiers);
+    // After `moved`, for a plain click that is not the second half of a double click.
+    callback clicked(index: int);
+    // A button was pressed that stands for this command.
+    callback command(id: string);
+    // Breaks the lines of a preview of code. The app answers with cues::wrap_code.
+    pure callback wrap-code(text: string, matches: [Span], columns: int) -> WrappedCode;
+    // The same rows from the last one to the first. The app answers with shape::backwards.
+    pure callback backwards(rows: [ClipRow]) -> [ClipRow];
+    // The window is hidden. It then has no look, so that nothing in it keeps a word of a clip.
+    in-out property <bool> away;
+    // False once a person used the mouse in the list, so that nothing pulls it away.
+    in-out property <bool> follow: true;
+    // Control went down (Cmd on macOS), and nothing else since.
+    in-out property <bool> control-held;
+    // A clip was picked with Control or Cmd, which is still down for the next one. The digits stay away.
+    in-out property <bool> picking;
+    in-out property <bool> numbered;
+    // The rows that are wholly on screen.
+    in-out property <int> first-row;
+    in-out property <int> last-row;
+    // Goes up when the rows at both edges have to say again which they are.
+    in-out property <int> asked;
+    // A person is typing a search. The first match changes with every key, so a screen reader is told
+    // `kept-news` until the app sets the status.
+    in-out property <bool> typing;
+    in-out property <string> kept-news;
+    // What stands in for the list while it is empty. A notice may say that the search itself is wrong.
+    out property <string> nothing: root.rows.length > 0 || root.loading ? "" : TextTools.typed.is-empty ? (!root.empty-text.is-empty ? root.empty-text : root.place == "all" ? @tr("Nothing copied yet") : @tr("No matches")) : root.notice.is-empty ? @tr("No matches") : "";
+
+    in property <duration> interval: 500ms;
+    // The clip under the pointer when the button went down.
+    private property <string> pressed-id;
+    private property <duration> clicked-at;
+    private property <string> clicked-id;
+    private property <Point> clicked-where;
+
+    changed rows => {
+        if root.rows.length == 0 {
+            root.clicked-id = "";
+        }
+    }
+
+    public function press(index: int) {
+        root.pointer-down = true;
+        root.pressed-id = root.rows[index].id;
+    }
+
+    // `at` is in the window.
+    public function click(index: int, modifiers: KeyboardModifiers, at: Point) {
+        let id = root.rows[index].id;
+        if id != root.pressed-id {
+            return;
+        }
+        let plain = !modifiers.control && !modifiers.shift;
+        let same = abs(at.x - root.clicked-where.x) < 5px && abs(at.y - root.clicked-where.y) < 5px;
+        if plain && (same || id == root.clicked-id) && root.second-click() {
+            return;
+        }
+        root.clicked-id = plain ? id : "";
+        root.clicked-at = animation-tick();
+        root.clicked-where = at;
+        root.pick(index, modifiers);
+        if plain {
+            root.clicked(index);
+        }
+    }
+
+    // The second half of a double click is for the clip of the first, whatever has come under the pointer
+    // since: a picture may have folded away, or a button may have appeared.
+    public function second-click() -> bool {
+        let twice = !root.clicked-id.is-empty && animation-tick() - root.clicked-at < root.interval && root.rows[root.selected].id == root.clicked-id;
+        root.clicked-id = "";
+        if twice {
+            root.pick(root.selected, { shift: false });
+            root.chosen(root.selected, false);
+        }
+        return twice;
+    }
+
+    // A person scrolls the list.
+    public function leave-selection() {
+        root.follow = false;
+        root.clicked-id = "";
+    }
+
+    // Also for a right click. The clips that are picked stay picked.
+    public function open-actions(index: int) {
+        if index != root.selected && !root.rows[index].marked {
+            root.pick(index, { shift: false });
+        }
+        root.go-to(KeysGoTo.actions);
+    }
+
+    // The last entries of `keys` lead to other parts of the window.
+    public pure function is-action(id: string) -> bool {
+        return id != "places" && id != "commands" && id != "actions" && id != "clear" && id != "close";
+    }
+
+    // One of the actions was chosen, and one of the places.
+    public function act(id: string) {
+        if !root.question {
+            root.go-to(KeysGoTo.clips);
+            root.command(id);
+        }
+    }
+
+    public function open(place: string) {
+        if !root.question {
+            root.go-to(KeysGoTo.clips);
+            root.visit(place);
+        }
+    }
+
+    public function go-to(to: KeysGoTo) {
+        root.keys-go-to = to;
+        root.action = -1;
+        root.answer = root.question ? root.answer : -1;
+        root.place-marked = to == KeysGoTo.places ? root.place : "";
+    }
+
+    // The window goes out of sight, and opens again at the list. Whoever asked hears that nobody agreed.
+    public function forget() {
+        root.away = true;
+        root.previewing = false;
+        if root.question {
+            root.answered(0);
+            root.question = false;
+        }
+        root.go-to(KeysGoTo.clips);
+        root.control-held = false;
+        root.picking = false;
+        root.pointer-down = false;
+        root.clicked-id = "";
+    }
+
+    in-out property <int> page;
+    in-out property <int> reveals;
+    in-out property <int> scrolls;
+    in-out property <int> scroll-pages;
+    in-out property <int> scroll-lines;
+    // Some looks have a preview at all times.
+    out property <bool> wants-preview: Theme.look == LookName.sheet || Theme.look == LookName.workbench || (root.previewing && root.rows.length > 0);
+    out property <bool> newest-at-bottom: Theme.look == LookName.still;
+
+    // Where the look leaves room for the search field. The window lays its only one over that.
+    out property <bool> search-bottom: root.newest-at-bottom || Theme.look == LookName.inset;
+    out property <length> search-height: Theme.look == LookName.sheet ? 2 * 12px + Theme.row
+        : Theme.look == LookName.workbench ? floor((Theme.row - 4px * Theme.scale) / 1px) * 1px + Theme.inset
+        : (Theme.look == LookName.glide ? 64px : Theme.look == LookName.still ? 60px : 40px) * Theme.scale
+            + (Theme.look == LookName.inset ? root.search-extra : 0px);
+    // From the left and the right edge of the window.
+    in-out property <length> search-left;
+    in-out property <length> search-right;
+    // Inset has a higher strip for a long action.
+    in-out property <length> search-extra;
+    // An input method composes a word in the field, which is not in `TextTools.typed` yet.
+    in-out property <bool> composing;
+    callback search(query: string);
+
+    public function empty-search() {
+        TextTools.typed = "";
+        root.follow = true;
+        root.drop-status();
+        root.search("");
+    }
+
+    public function scroll-by(pages: int, lines: int) {
+        // Several presses can arrive before the next frame.
+        root.scroll-pages += pages;
+        root.scroll-lines += lines;
+        root.scrolls += 1;
+    }
+
+    // What the open large preview does with a command before the window gets it.
+    public function handle(command: string) -> bool {
+        if command == "preview" {
+            // Sheet and Workbench always have it in sight.
+            root.previewing = !root.previewing && root.rows.length > 0 && Theme.look != LookName.sheet && Theme.look != LookName.workbench;
+            return true;
+        }
+        if command == "clear" && root.previewing && root.rows.length > 0 {
+            root.previewing = false;
+            return true;
+        }
+        if !root.large {
+            return false;
+        }
+        if command == "page-up" || command == "page-down" {
+            root.scroll-by(command == "page-up" ? -1 : 1, 0);
+            return true;
+        }
+        // The rows with the digits are out of sight.
+        return command.starts-with("paste-row:");
+    }
+
+    public pure function label-of(clip: ClipRow) -> string {
+        let line = clip.kind == PreviewKind.image ? @tr("Image, {}", clip.line) : clip.more.is-empty ? clip.line : @tr("{} and {} more", clip.line, clip.more);
+        if clip.pinned {
+            return @tr("{}, {}, kept", line, clip.spoken-age);
+        }
+        return @tr("{}, {}", line, clip.spoken-age);
+    }
+
+    public function pick(index: int, modifiers: KeyboardModifiers) {
+        // A click keeps the list in place even on a partly visible row.
+        root.follow = false;
+        // The key may have come up before the button.
+        root.picking = modifiers.control && (root.control-held || root.picking);
+        root.control-held = false;
+        root.drop-status();
+        root.go-to(KeysGoTo.clips);
+        root.selected = index;
+        root.moved(index, modifiers);
+    }
+
+    public function drop-status() {
+        root.typing = false;
+        root.kept-news = "";
+        root.status = "";
+    }
+}
+
+struct Area {
+    x: length,
+    y: length,
+    width: length,
+}
+
+// The areas whose top is in one stretch of a long text.
+struct Page {
+    top: length,
+    areas: [Area],
+}
+
+struct Laid {
+    text: string,
+    spans: [Span],
+    font-family: string,
+    font-size: length,
+    font-weight: int,
+    line-height-factor: float,
+    width: length,
+    cut: bool,
+}
+
+// Marks what the search found. It goes behind a text and takes everything from it that moves the letters.
+export component Found inherits Rectangle {
+    in property <[Span]> spans;
+    // As the app gave them. Code that is broken anew has new spans for the same ones.
+    in property <[Span]> given: root.spans;
+    in property <string> text;
+    in property <string> font-family;
+    in property <length> font-size;
+    in property <int> font-weight: 400;
+    in property <float> line-height-factor: 1;
+    in property <TextWrap> wrap: no-wrap;
+    in property <TextHorizontalAlignment> horizontal-alignment;
+    in property <color> ink;
+    // When the mark changes the ink too, paint the letters through its bounds.
+    in property <color> hit-ink: transparent;
+    // Never lay out a long document again for each visible match.
+    in property <bool> on-accent;
+    property <bool> underline: Theme.hc || (on-accent && Theme.underline-on-accent)
+        || (hit-ink != transparent && (root.height > 4 * view-height || spans.length > 32));
+    // The text ends with an ellipsis.
+    in property <bool> cut;
+    // The part of it that can be seen.
+    in property <length> view-top;
+    in property <length> view-height: root.height;
+    // The top of the first one, whenever there are others than before. Zero if nothing is left of them.
+    callback first(y: length);
+
+    property <Laid> wanted: {
+        text: root.text,
+        spans: root.spans,
+        font-family: root.font-family,
+        font-size: root.font-size,
+        font-weight: root.font-weight,
+        line-height-factor: root.line-height-factor,
+        width: root.width,
+        cut: root.cut,
+    };
+    property <Laid> measured;
+    property <[Span]> placed;
+    // Of the last page.
+    property <[Area]> areas;
+    property <[Page]> pages;
+    property <length> page: 400px;
+    property <length> letters;
+
+    // Only a text field says where a letter is. It is there for as long as it takes to ask, which is
+    // over before the window is drawn: it lays out the text a second time, and its cursor blinks even
+    // without the focus.
+    for laid in root.measured == root.wanted ? [] : [root.wanted]: field := TextInput {
+        property <Point> at;
+        // What can be seen of a text that is cut.
+        property <length> left;
+        property <length> right;
+        property <length> last-width;
+
+        width: root.width;
+        height: root.height;
+        text: laid.text;
+        font-family: laid.font-family;
+        font-size: root.font-size;
+        font-weight: laid.font-weight;
+        line-height-factor: root.line-height-factor;
+        wrap: root.wrap;
+        horizontal-alignment: root.horizontal-alignment;
+        vertical-alignment: center;
+        color: transparent;
+        enabled: false;
+        single-line: false;
+        accessible-role: none;
+        cursor-position-changed(at) => { self.at = at; }
+
+        init => {
+            // A window that is not on the screen yet may have no room.
+            let new = root.view-height > 0px && root.placed != root.given;
+            let from-right = self.find(0).x > root.width / 2;
+            self.left = laid.cut && from-right ? root.font-size : 0px;
+            self.right = laid.cut && !from-right ? root.width - root.font-size : root.width;
+            root.letters = self.font-metrics.ascent - self.font-metrics.descent;
+            root.pages = [];
+            root.measured = laid;
+            if new {
+                root.placed = root.given;
+                root.first(laid.spans.length > 0 ? self.find(laid.spans[0].start).y : 0px);
+            }
+        }
+
+        function find(offset: int) -> Point {
+            self.set-selection-offsets(offset, offset);
+            return self.at;
+        }
+
+        // Of a letter, and below zero in text that runs to the left. The next letter tells nothing if it
+        // is in the next line or belongs to text in the other direction. Then it is the width that others
+        // in the match have, which is zero if there are none.
+        function width-of(letter: Point, next: Point, others: length) -> length {
+            let width = next.x - letter.x;
+            let beside = next.y == letter.y && abs(width) < 2.1 * root.font-size;
+            if beside && width * (others / 1px) >= 0px {
+                return width;
+            }
+            return others == 0px ? 0.6 * root.font-size : others;
+        }
+
+        function add(x: length, y: length, width: length) {
+            let from = max(self.left, min(x, x + width));
+            let to = min(self.right, max(x, x + width));
+            // Less than half a letter of a text that is cut is under the ellipsis.
+            if to - from < min(0.4 * root.font-size, abs(width)) || from == to {
+                return;
+            }
+            let top = floor(y / root.page) * root.page;
+            if root.pages.length == 0 || root.pages[root.pages.length - 1].top != top {
+                root.areas = [];
+                root.pages.push({ top: top, areas: root.areas });
+            }
+            let index = root.areas.length - 1;
+            if index >= 0 && root.areas[index].y == y {
+                let last = root.areas[index];
+                if abs(last.x + last.width - from) < 1px || abs(last.x - to) < 1px {
+                    root.areas[index] = { x: min(last.x, from), y: y, width: last.width + to - from };
+                    return;
+                }
+            }
+            root.areas.push({ x: from, y: y, width: to - from });
+        }
+
+        function add-letter(offset: int) {
+            let from = self.find(offset);
+            let next = self.find(offset + 1);
+            // Both are the next letter for a byte inside one.
+            if from != next {
+                self.last-width = self.width-of(from, next, self.last-width);
+                self.add(from.x, from.y, self.last-width);
+            }
+        }
+
+        for span in laid.spans: Rectangle {
+            property <bool> goes-on;
+
+            init => {
+                let from = field.find(span.start);
+                let last = field.find(span.last);
+                self.goes-on = from.y != last.y;
+                if !self.goes-on {
+                    let others = span.last == span.start ? 0px : (last.x - from.x) * (span.end - span.last) / (span.last - span.start);
+                    field.add(from.x, from.y, last.x - from.x + field.width-of(last, field.find(span.end), others));
+                }
+            }
+
+            // One letter after the other, to see where the line ends. That takes time, so the rest of a
+            // very long match has no mark.
+            for byte in self.goes-on ? min(span.end - span.start, 2000) : 0: Rectangle {
+                init => { field.add-letter(span.start + byte); }
+            }
+        }
+    }
+
+    // A hidden window builds nothing and takes nothing away, except in a list that is asked for a row.
+    changed spans => {
+        if root.spans.length == 0 {
+            root.areas = [];
+            root.pages = [];
+            root.measured = root.wanted;
+            root.placed = root.given;
+            root.first(0px);
+            holder.ensure-row-visible(0, ScrollBehavior.instant);
+        }
+    }
+
+    holder := ListView {
+        interactive: false;
+
+        for pages in root.pages.length > 0 ? [root.pages] : []: Rectangle {
+            width: root.width;
+            height: root.height;
+
+            for page in pages: Rectangle {
+                property <bool> seen: page.top < root.view-top + root.view-height && page.top + root.page + root.letters > root.view-top;
+
+                for area in self.seen ? page.areas : []: mark := Rectangle {
+                    x: area.x;
+                    y: area.y + root.letters * (root.line-height-factor - 1) / 2
+                        + (root.underline ? root.letters - 2px : 0px);
+                    width: area.width;
+                    height: root.underline ? 2px : root.letters;
+                    border-radius: root.underline ? 0px : 2px;
+                    background: root.on-accent && Theme.underline-on-accent ? Theme.found-on-accent : root.ink;
+                    clip: root.hit-ink != transparent;
+                    if root.hit-ink != transparent && !root.underline: Text {
+                        x: -mark.x;
+                        y: -mark.y;
+                        width: root.width;
+                        height: root.height;
+                        text: root.text;
+                        font-family: root.font-family;
+                        font-size: root.font-size;
+                        font-weight: root.font-weight;
+                        line-height-factor: root.line-height-factor;
+                        horizontal-alignment: root.horizontal-alignment;
+                        vertical-alignment: center;
+                        wrap: root.wrap;
+                        overflow: root.cut ? elide : clip;
+                        color: root.hit-ink;
+                        accessible-role: none;
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component FoundLabel inherits Rectangle {
+    in property <string> text;
+    in property <[Span]> matches;
+    in property <bool> quiet;
+    in property <color> ink: root.quiet && root.matches.length == 0 ? Theme.quiet : Theme.text;
+    in property <color> hit: Theme.found;
+    in property <color> hit-ink: transparent;
+
+    if root.matches.length > 0: Found {
+        spans: root.matches;
+        text: label.text;
+        font-size: label.font-size;
+        cut: label.preferred-width > label.width;
+        ink: root.hit;
+        hit-ink: root.hit-ink;
+        z: root.hit-ink == transparent ? 0 : 1;
+    }
+
+    label := Label {
+        width: 100%;
+        height: 100%;
+        text: root.text;
+        color: root.ink;
+        font-size: root.quiet ? Theme.small : Theme.body;
+        changed text => { }
+        // Since another label has words of its own for a screen reader, Slint keeps these apart.
+        changed accessible-label => { }
+    }
+}
+
+export component Preview inherits Rectangle {
+    in property <PreviewData> data;
+    in property <color> ink: Theme.text;
+    in property <color> ground: Theme.surface;
+    in property <color> hit: Theme.found;
+    in property <color> hit-ink: transparent;
+    property <bool> on-sheet: ground == Theme.surface && ink == Theme.text;
+    property <color> quiet: on-sheet ? Theme.quiet : ink;
+    in property <bool> body-only;
+    in property <length> reading-size: Theme.body;
+    // Zero keeps the font’s normal proportional spacing.
+    in property <length> leading;
+
+    property <length> measure: root.width - 12px;
+    // Whole pixels of the screen, so that an image in it stays sharp.
+    property <length> edge: floor(1.1px / 1phx) * 1phx;
+    // What an image can fill.
+    out property <length> image-width: root.measure - 2 * root.edge;
+    out property <length> image-height: body.height - 2 * Theme.gap - 2 * root.edge;
+
+    pure callback wrap-code(text: string, matches: [Span], columns: int) -> WrappedCode;
+
+    property <bool> is-text: root.data.kind == PreviewKind.prose || root.data.kind == PreviewKind.code;
+    // Of the text or the files, whichever is there.
+    property <length> content-y;
+    property <length> content-height;
+
+    // Its top, for as long as the preview has one.
+    property <length> first-match;
+
+    // Slint works a value out when somebody asks for it, and nobody asks a hidden window. Everything
+    // that takes a text or an image from `data` has a `changed`, or it would hold on to the last one.
+    changed data => {
+        if root.data.kind != PreviewKind.files {
+            root.start-at(root.data.matches.length > 0 ? root.first-match : 0px);
+        }
+    }
+
+    function start-at(y: length) {
+        root.first-match = y;
+        // Some of what stands before it helps to find one's way.
+        let context = 2 * Theme.row;
+        let wanted = y + context > body.height ? context - y : 0px;
+        root.content-y = wanted.clamp(min(0px, body.height - root.content-height), 0px);
+    }
+
+    public function scroll-by(pages: float, rows: int) {
+        let by = pages * (body.height - Theme.row) + rows * Theme.row;
+        root.content-y = (root.content-y - by).clamp(min(0px, body.height - root.content-height), 0px);
+    }
+
+    if !root.body-only: HorizontalLayout {
+        x: 0;
+        y: 0;
+        width: root.measure;
+        height: Theme.row;
+        spacing: Theme.gap;
+        if !root.data.source.is-empty: QuietLabel {
+            color: root.quiet;
+            text: root.data.source;
+            horizontal-stretch: 1;
+            changed text => { }
+        }
+
+        if !root.data.detail.is-empty: QuietLabel {
+            color: root.quiet;
+            text: root.data.detail;
+            horizontal-alignment: right;
+            changed text => { }
+        }
+    }
+
+    body := Rectangle {
+        // The first line sits level with the second row of the list.
+        y: root.body-only ? 0px : Theme.row + 4px;
+        height: parent.height - self.y;
+
+        // Slint keeps the layout of a text for as long as the element exists, shown or not.
+        if root.is-text: Rectangle {
+            property <bool> code: root.data.kind == PreviewKind.code;
+            property <WrappedCode> broken: code ? root.wrap-code(root.data.text, root.data.matches, floor(root.measure * 100 / digits.preferred-width)) : { };
+            changed broken => { }
+
+            // A hundred of them, because Slint rounds the width.
+            digits := Text {
+                visible: false;
+                text: "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000";
+                font-family: Theme.code-font;
+                font-size: Theme.code;
+            }
+
+            scroll := Flickable {
+                mouse-drag-pan-enabled: false;
+                content-y <=> root.content-y;
+                content-height: text.preferred-height + 2 * Theme.gap;
+                init => { root.content-height = self.content-height; }
+                changed content-height => { root.content-height = self.content-height; }
+
+                if root.data.matches.length > 0: Found {
+                    x: 0;
+                    y: 0;
+                    width: text.width;
+                    height: text.height;
+                    spans: code ? broken.matches : root.data.matches;
+                    given: root.data.matches;
+                    text: text.text;
+                    font-family: text.font-family;
+                    font-size: text.font-size;
+                    line-height-factor: text.line-height-factor;
+                    wrap: text.wrap;
+                    horizontal-alignment: text.horizontal-alignment;
+                    ink: root.hit;
+                    hit-ink: root.hit-ink;
+                    z: root.hit-ink == transparent ? 0 : 1;
+                    view-top: -root.content-y;
+                    view-height: scroll.height;
+                    first(y) => {
+                        root.content-height = scroll.content-height;
+                        root.start-at(y);
+                    }
+                }
+
+                text := Text {
+                    x: 0;
+                    y: 0;
+                    width: root.measure;
+                    text: code ? broken.text : root.data.text;
+                    accessible-label: root.data.text;
+                    color: root.ink;
+                    font-family: code ? Theme.code-font : "";
+                    font-size: code ? Theme.code : root.reading-size;
+                    horizontal-alignment: root.data.rtl ? right : left;
+                    line-height-factor: code ? 1.3 : root.leading <= 0px ? 1.2
+                        : root.leading / (self.font-metrics.ascent - self.font-metrics.descent);
+                    // Lines of code come broken. This is for the letters of a font that are wider.
+                    wrap: code ? char-wrap : word-wrap;
+                }
+            }
+
+            Fade {
+                ground: root.ground;
+                spare: 2 * Theme.gap;
+                content: scroll.content-height;
+                offset: root.content-y;
+            }
+
+            ScrollMark {
+                ink: root.on-sheet ? Theme.mark : root.ink;
+                hover-ink: root.quiet;
+                y: 0;
+                height: parent.height - Theme.gap;
+                spare: 2 * Theme.gap;
+                view: scroll.height;
+                content: scroll.content-height;
+                offset <=> root.content-y;
+            }
+        }
+
+        if root.data.kind == PreviewKind.colour: VerticalLayout {
+            x: 0;
+            width: root.measure;
+            alignment: start;
+            Rectangle {
+                height: 4 * Theme.row;
+                border-width: root.edge;
+                border-color: root.on-sheet ? Theme.line : root.ink;
+                background: root.data.colour;
+            }
+
+            Rectangle { height: Theme.gap; }
+
+            FoundLabel {
+                ink: root.ink;
+                hit: root.hit;
+                hit-ink: root.hit-ink;
+                height: Theme.row;
+                text: root.data.text;
+                matches: root.data.matches;
+            }
+        }
+
+        if root.data.kind == PreviewKind.image: Rectangle {
+            x: 0;
+            y: 0;
+            width: picture.width + 2 * root.edge;
+            height: picture.height + 2 * root.edge;
+            // A white screenshot would have no end on a light window.
+            border-width: root.edge;
+            border-color: root.on-sheet ? Theme.line : root.ink;
+
+            picture := Image {
+                // Slint takes the nearest pixel when it shrinks an image, so one that fits is sharpest.
+                property <float> fit: min(1, root.image-width / (self.source.width * 1phx), root.image-height / (self.source.height * 1phx));
+                x: root.edge;
+                y: root.edge;
+                source: root.data.image;
+                width: self.source.width * 1phx * self.fit;
+                height: self.source.height * 1phx * self.fit;
+                accessible-role: image;
+                accessible-label: @tr("Copied image");
+                changed source => { }
+            }
+        }
+
+        if root.data.kind == PreviewKind.files: Rectangle {
+            files := ListView {
+                property <[PreviewFile]> shown: root.data.files;
+                // On the way to the first match, by way of the last file.
+                property <bool> seeks;
+                content-y <=> root.content-y;
+                init => {
+                    root.content-height = self.content-height;
+                    self.start();
+                }
+                changed content-height => { root.content-height = self.content-height; }
+                changed shown => { self.start(); }
+                changed content-y => {
+                    // Slint stops as soon as a row is in view. From below, that is at the upper edge.
+                    if self.seeks && self.content-y < 0 {
+                        self.seeks = false;
+                        self.ensure-row-visible(root.data.first-file - 2, ScrollBehavior.instant);
+                    }
+                }
+
+                function start() {
+                    root.content-y = 0;
+                    // A hidden list lets go of its rows when it is asked for one.
+                    self.ensure-row-visible(0, ScrollBehavior.instant);
+                    self.seeks = (root.data.first-file + 3) * 20px > self.height;
+                    if self.seeks {
+                        self.ensure-row-visible(root.data.files.length - 1, ScrollBehavior.instant);
+                    }
+                }
+
+                for file[index] in root.data.files: VerticalLayout {
+                    property <bool> new-folder: index == 0 || root.data.files[index - 1].folder != file.folder;
+                    width: root.measure;
+                    padding-top: index > 0 && self.new-folder ? Theme.gap : 0;
+                    padding-bottom: index == root.data.files.length - 1 ? 2 * Theme.gap : 0;
+
+                    if new-folder && !file.folder.is-empty: FoundLabel {
+                        ink: file.folder-matches.length == 0 ? root.quiet : root.ink;
+                        hit: root.hit;
+                        hit-ink: root.hit-ink;
+                        height: 20px;
+                        text: file.folder;
+                        matches: file.folder-matches;
+                        quiet: true;
+                    }
+
+                    FoundLabel {
+                        ink: root.ink;
+                        hit: root.hit;
+                        hit-ink: root.hit-ink;
+                        height: 20px;
+                        text: file.name;
+                        matches: file.name-matches;
+                    }
+                }
+            }
+
+            Fade {
+                ground: root.ground;
+                spare: 2 * Theme.gap;
+                content: files.content-height;
+                offset: root.content-y;
+            }
+
+            ScrollMark {
+                ink: root.on-sheet ? Theme.mark : root.ink;
+                hover-ink: root.quiet;
+                y: 0;
+                height: parent.height - Theme.gap;
+                spare: 2 * Theme.gap;
+                view: files.height;
+                content: files.content-height;
+                offset <=> root.content-y;
+            }
+        }
+
+        // No line is above it that a cut row of letters could end at.
+        if root.content-y < -1px: above := Rectangle {
+            x: 0;
+            y: 0;
+            width: root.measure;
+            height: Theme.row / 2;
+            background: @linear-gradient(0deg, root.ground.with-alpha(0), root.ground);
+        }
+    }
+}

@@ -1,0 +1,81 @@
+import { Theme } from "theme.slint";
+
+// The two ends and tails of the tied cloth share one silhouette.
+export component Knot inherits Path {
+    in property <color> ink: Theme.knot;
+    in property <string> label: @tr("Kept");
+    accessible-role: text; accessible-label: label;
+    width: 14px * Theme.scale; height: self.width;
+    viewbox-width: 14; viewbox-height: 14;
+    fill: ink;
+    commands: "M6.8 5.8 C5.6 2.9 3.8 2 0.7 1 C0 4.6 2.3 6.5 5 7.1 Q5.1 9.2 1.8 12 L5.5 10.7 L6.9 8.3 L7.4 13 L9 9.1 L12.7 11.8 Q10 8.8 9 6.9 Q11 3.6 13.8 4.6 C14 0.3 9.9 -1 6.8 5.8 Z";
+}
+export component Pin inherits Path {
+    in property <color> ink: Theme.text;
+    in property <string> label: @tr("Pinned");
+    accessible-role: text; accessible-label: label;
+    width: 14px * Theme.scale; height: self.width;
+    viewbox-width: 14; viewbox-height: 14;
+    fill: ink;
+    commands: "M7 0 L14 7 L12.8 8.2 L11.7 7.1 L9 10 L9 13 L5.6 9.6 L0 14 L4.4 8.4 L1 5 L4 5 L6.9 2.3 L5.8 1.2 Z";
+}
+
+// Fractions of the writable line, measured together for one visible clip.
+export struct SlipLine { indent: float, length: float }
+
+export component Slip inherits Rectangle {
+    in property <[SlipLine]> lines;
+    in property <bool> code;
+    in property <color> ink: Theme.quiet;
+    in property <bool> link;
+    background: Theme.sheet;
+    width: (link || code || lines.length == 1 ? 24px : 18px) * Theme.scale;
+    height: (link || lines.length == 1 ? 11px : 22px) * Theme.scale;
+    border-radius: 2px;
+    border-width: Theme.stroke;
+    border-color: ink;
+
+    for i in (link ? 2 : 0): Rectangle {
+        x: (4px + i * 6px) * Theme.scale;
+        width: 10px * Theme.scale;
+        height: 6px * Theme.scale;
+        border-radius: self.height / 2;
+        border-width: 1.5px * Theme.scale;
+        border-color: Theme.focus;
+    }
+    if code: Rectangle {
+        x: 4px * Theme.scale;
+        width: 2px * Theme.scale;
+        height: parent.height - 5px * Theme.scale;
+        background: root.ink;
+    }
+    for line[i] in lines: Rectangle {
+        property <length> start: (root.code ? 8px : 3px) * Theme.scale;
+        property <length> room: root.width - self.start - 3px * Theme.scale;
+        x: self.start + self.room * line.indent;
+        y: (root.height - self.height + (2 * i + 1 - root.lines.length) * 4px * Theme.scale) / 2;
+        width: line.length > 0 ? max(Theme.stroke, self.room * line.length) : 0px;
+        height: 1.5px * Theme.scale;
+        background: root.ink;
+    }
+}
+
+export component Symbol inherits Path {
+    in property <bool> code;
+    in property <bool> files;
+    in property <bool> link;
+    in property <bool> tick;
+    in property <color> ink: Theme.quiet;
+    width: 20px * Theme.scale;
+    height: self.width;
+    viewbox-width: 20;
+    viewbox-height: 20;
+    stroke: ink;
+    stroke-width: (tick ? 2.5px : files ? 1.5px : 1.8px) * Theme.scale;
+    stroke-line-cap: round;
+    commands: tick ? "M3 10l5 5L17 5"
+        : files ? "M7 5V4Q7 3 9 3H12L17 7V13Q17 14 15 14H14 M3 8Q3 6 5 6H9L13 10V16Q13 17 11 17H5Q3 17 3 15Z"
+        : code ? "M5 6l-4 4 4 4M15 6l4 4-4 4M12 3L8 17"
+        : link ? "M8 12l4-4M6 10l-2 2a3 3 0 0 0 4 4l3-3M9 7l3-3a3 3 0 0 1 4 4l-2 2"
+        : "M3 6V4h11v2M8.5 4v12M6 16h5M13 10h5M15.5 10v6";
+}

@@ -1,0 +1,270 @@
+import { Theme } from "theme.slint";
+import { Described } from "describe.slint";
+import { Keys, Label, QuietLabel } from "parts.slint";
+import { Fade, ListView, ScrollMark } from "list.slint";
+
+export struct ChangeLine {
+    // Of the line in its text. Empty where nobody needs it.
+    number: string,
+    // With the changed words underlined.
+    text: styled-text,
+    // Starts from the right.
+    rtl: bool,
+}
+
+export enum ChangeKind { same, changed, removed, added, folded }
+
+export struct ChangeRow {
+    kind: ChangeKind,
+    // Of the older text, and of the newer one. A row that is the same has both.
+    left: ChangeLine,
+    right: ChangeLine,
+    // Which change it belongs to, or -1.
+    change: int,
+    // "24 lines are the same", in the place of these lines.
+    folded: string,
+    // The whole row for a screen reader.
+    spoken: string,
+}
+
+component Side inherits Rectangle {
+    in property <ChangeLine> line;
+    // Says the same as the colour, for whoever cannot see it.
+    in property <string> sign;
+    in property <length> gutter;
+    in property <bool> marked;
+    in property <bool> code;
+
+    background: root.sign.is-empty ? transparent : root.marked ? Theme.marked : Theme.hover;
+    preferred-height: text.preferred-height + 4px;
+
+    QuietLabel {
+        accessible-role: none;
+        // Room for five digits.
+        x: -6px;
+        y: text.y;
+        width: sign.x - 2px - self.x;
+        height: sign.height;
+        horizontal-alignment: right;
+        text: root.line.number;
+        color: root.marked && !root.sign.is-empty ? Theme.text : Theme.quiet;
+    }
+
+    sign := Label {
+        accessible-role: none;
+        x: root.gutter - 16px;
+        y: text.y;
+        width: 14px;
+        height: self.preferred-height;
+        text: root.sign;
+        font-family: root.code ? Theme.code-font : "";
+        font-size: text.default-font-size;
+    }
+
+    text := StyledText {
+        accessible-role: none;
+        x: root.gutter;
+        y: 2px;
+        width: parent.width - self.x - Theme.gap;
+        height: self.preferred-height;
+        text: root.line.text;
+        horizontal-alignment: root.line.rtl ? right : left;
+        default-color: root.sign.is-empty ? Theme.quiet : Theme.text;
+        default-font-family: root.code ? Theme.code-font : "";
+        default-font-size: root.code ? Theme.code : Theme.body;
+    }
+}
+
+// The lines of two texts and what differs between them. Needs only `rows` and fills the room it has.
+export component Changes inherits Described {
+    // Only the rows in view are asked for, so a model can make each when it is asked.
+    in property <[ChangeRow]> rows;
+    // The first row of each change, for the keys that go from one to the next.
+    in property <[int]> changes;
+    // Which of them is marked. With -1 none is, and the first one is in view at the start.
+    in-out property <int> present: -1;
+    in property <bool> code;
+    // The two texts side by side. A row that is the same is there once if they are not.
+    in property <bool> beside;
+    // Where the letters of the newer text begin beside the other.
+    out property <length> right-start: root.half + root.gap / 2 + 48px;
+    // The first row of the marked change for a screen reader, which does not follow the marks.
+    out property <string> said: root.has-present ? root.rows[root.changes[root.present]].spoken : "";
+
+    property <bool> has-present: root.present >= 0 && root.present < root.changes.length;
+
+    property <length> gap: Theme.gap;
+    // Whole pixels of the screen, so that the line between the two is sharp.
+    property <length> half: round(root.width / 2 / 1phx) * 1phx;
+    // Nothing lies under the scroll mark.
+    property <length> end: root.width - 12px;
+
+    head: Theme.row;
+    focused: scope.has-focus;
+    // The pointer rests on the lines most of the time, and a box each time would be in the way.
+    describes-itself: self.pointed;
+    forward-focus: scope;
+    clicked => { scope.focus(); }
+
+    accessible-role: list;
+    accessible-label: root.help.label;
+    accessible-description: root.spoken;
+    accessible-item-count: root.rows.length;
+
+    public function go(by: int) {
+        let count = root.changes.length;
+        if count > 0 {
+            root.present = root.present < 0 && by < 0 ? count - 1 : mod(root.present + by + count, count);
+            root.show();
+        }
+    }
+
+    // The start of the change with some lines above it, and as much of the rest as there is room for.
+    public function show() {
+        let change = max(root.present, 0);
+        if change < root.changes.length {
+            let row = root.changes[change];
+            view.ensure-row-visible(min(row + 5, root.rows.length - 1), ScrollBehavior.instant);
+            view.ensure-row-visible(max(row - 2, 0), ScrollBehavior.instant);
+        }
+    }
+
+    public function scroll-by(way: length) {
+        view.content-y = (view.content-y - way).clamp(min(0px, view.height - view.content-height), 0px);
+    }
+
+    init => { root.show(); }
+    changed rows => { root.show(); }
+
+    scope := FocusScope {
+        focus-on-click: false;
+        key-pressed(event) => {
+            let page = max(Theme.row, view.height - Theme.row);
+            if !Keys.alone(event) {
+                return reject;
+            }
+            if event.text == Key.DownArrow || event.text == Key.UpArrow {
+                let down = event.text == Key.DownArrow;
+                if root.changes.length > 0 {
+                    root.go(down ? 1 : -1);
+                } else {
+                    root.scroll-by(down ? Theme.row : -Theme.row);
+                }
+            } else if event.text == Key.PageDown {
+                root.scroll-by(page);
+            } else if event.text == Key.PageUp {
+                root.scroll-by(-page);
+            } else if event.text == Key.Home {
+                view.ensure-row-visible(0, ScrollBehavior.instant);
+            } else if event.text == Key.End {
+                view.ensure-row-visible(root.rows.length - 1, ScrollBehavior.instant);
+            } else {
+                return reject;
+            }
+            return accept;
+        }
+    }
+
+    if root.beside: Rectangle {
+        x: root.half - 1phx;
+        width: 1phx;
+        background: Theme.line;
+    }
+
+    view := ListView {
+        for row[index] in root.rows: line := Rectangle {
+            property <bool> same: row.kind == ChangeKind.same;
+            property <bool> has-left: row.kind == ChangeKind.changed || row.kind == ChangeKind.removed || (self.same && root.beside);
+            property <bool> has-right: row.kind == ChangeKind.changed || row.kind == ChangeKind.added || self.same;
+            property <bool> marked: row.change >= 0 && row.change == root.present;
+            property <length> left-height: self.has-left ? left.preferred-height : 0;
+            property <length> right-height: self.has-right ? right.preferred-height : 0;
+
+            width: view.width;
+            height: row.kind == ChangeKind.folded ? Theme.row : root.beside ? max(self.left-height, self.right-height) : self.left-height + self.right-height;
+
+            accessible-role: list-item;
+            accessible-label: row.spoken;
+            accessible-item-index: index;
+            accessible-item-selectable: root.changes.length > 0;
+            accessible-item-selected: self.marked;
+
+            left := Side {
+                x: Theme.gap;
+                y: 0;
+                width: (root.beside ? root.half - root.gap / 2 : root.end) - self.x;
+                height: root.beside ? parent.height : self.preferred-height;
+                visible: line.has-left;
+                line: row.left;
+                sign: line.same ? "" : "\u{2212}";
+                gutter: Theme.edge - self.x;
+                marked: line.marked;
+                code: root.code;
+            }
+
+            right := Side {
+                x: root.beside ? root.half + root.gap / 2 : Theme.gap;
+                y: root.beside ? 0 : line.left-height;
+                width: root.end - self.x;
+                height: root.beside ? parent.height : self.preferred-height;
+                visible: line.has-right;
+                line: row.right;
+                sign: line.same ? "" : "+";
+                gutter: root.beside ? root.right-start - self.x : Theme.edge - self.x;
+                marked: line.marked;
+                code: root.code;
+            }
+
+            // The keys go to the change, so the ring is around all of its rows.
+            if line.marked && root.focused: Rectangle {
+                property <bool> first: index == root.changes[root.present];
+                property <bool> last: index + 1 == root.rows.length || root.rows[index + 1].change != row.change;
+
+                x: Theme.gap;
+                width: root.end - self.x;
+                clip: true;
+
+                Rectangle {
+                    y: parent.first ? 0 : -2px;
+                    height: parent.height - self.y + (parent.last ? 0 : 2px);
+                    border-width: 2px;
+                    border-color: Theme.accent;
+                }
+            }
+
+            if row.kind == ChangeKind.folded: QuietLabel {
+                accessible-role: none;
+                x: Theme.edge;
+                width: root.end - self.x;
+                text: row.folded;
+            }
+        }
+    }
+
+    // Nothing but this says that it goes on above.
+    if view.content-y < -1px: Rectangle {
+        y: 0;
+        height: Theme.row / 2;
+        background: @linear-gradient(0deg, Theme.surface.with-alpha(0), Theme.surface);
+    }
+
+    Fade {
+        content: view.content-height;
+        offset: view.content-y;
+    }
+
+    ScrollMark {
+        inset: 4px;
+        view: view.height;
+        content: view.content-height;
+        offset <=> view.content-y;
+    }
+
+    if root.focused && !root.has-present: Rectangle {
+        x: Theme.gap;
+        width: root.end - self.x;
+        border-radius: Theme.radius;
+        border-width: 2px;
+        border-color: Theme.accent;
+    }
+}

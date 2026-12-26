@@ -1,0 +1,523 @@
+import { Theme } from "theme.slint";
+import { Choices } from "choices.slint";
+import { ClipPreview, ListMark, ListView, Slot } from "clip-list.slint";
+import { Keys, Label, QuietLabel } from "parts.slint";
+import { Clips, ClipRow, KeyHint, KeysGoTo, Found, PreviewKind, Span } from "clips.slint";
+import { TextTools } from "text.slint";
+import { Knot } from "marks.slint";
+
+export global Menu {
+    in property <bool> panel-left;
+    out property <length> edge: 16px * Theme.scale;
+    out property <length> column: 3 * edge;
+    out property <length> band: 132px * Theme.scale;
+    out property <length> panel-width: Clips.previewing && Clips.preview-beside ? 400px * Theme.scale : 0px;
+    out property <length> left: panel-left ? panel-width : 0px;
+}
+
+component Action inherits FocusScope {
+    in property <KeyHint> item;
+    in property <color> ink: Theme.quiet;
+    in property <color> strong: Theme.focus;
+    in property <bool> bold;
+    in property <bool> framed;
+    focus-on-tab-navigation: !Clips.question;
+    focus-on-click: false;
+    callback clicked();
+    clicked => { root.activate(); }
+    callback activate();
+    activate => { Clips.command(root.item.id); }
+    out property <length> natural: key.preferred-width + gap + verb.preferred-width;
+    property <length> gap: root.item.key.is-empty || root.item.action.is-empty ? 0px : 5px * Theme.scale;
+    accessible-role: button;
+    accessible-label: root.item.key + " " + root.item.action;
+    // As in `FoundLabel`.
+    changed accessible-label => { }
+    accessible-action-default => { root.activate(); }
+    key-pressed(event) => {
+        if Clips.question { return reject; }
+        if event.text == Key.Return || event.text == " " {
+            if event.repeat { return accept; }
+            root.activate();
+            return accept;
+        }
+        return reject;
+    }
+
+    key := QuietLabel {
+        x: 0;
+        width: root.item.key.is-empty ? 0px : min(parent.width, self.preferred-width);
+        text: root.item.key;
+        color: root.strong;
+        font-weight: 600;
+    }
+    verb := QuietLabel {
+        // As in `FoundLabel`.
+        changed accessible-label => { }
+        x: key.width + root.gap;
+        width: max(0px, parent.width - self.x);
+        text: root.item.action;
+        color: root.ink;
+        font-weight: root.bold ? 600 : 400;
+        if touch.has-hover: Rectangle {
+            y: parent.height - Theme.stroke;
+            height: Theme.stroke;
+            background: root.ink;
+        }
+    }
+    if root.framed || (!Clips.question && root.has-focus): Rectangle {
+        x: -Theme.gap;
+        width: parent.width + Theme.double-gap;
+        height: parent.height - 4px;
+        border-width: Theme.stroke;
+        border-color: root.strong;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { if root.enabled { root.clicked(); } }
+    }
+}
+
+// Key order depends on the available commands and bindings.
+component Shortcut inherits HorizontalLayout {
+    in property <string> command;
+    in property <color> ink: Theme.quiet;
+    in property <color> strong: Theme.text;
+    callback clicked(id: string);
+    clicked(id) => { Clips.command(id); }
+    for hint in Clips.keys: HorizontalLayout {
+        if hint.id == root.command: Action {
+            width: self.natural;
+            enabled: !Clips.question;
+            item: hint;
+            ink: root.ink;
+            strong: root.strong;
+            clicked => { root.clicked(hint.id); }
+        }
+    }
+}
+
+component MenuHeader inherits Rectangle {
+    in property <string> commands-label: @tr("> Commands");
+    height: Clips.search-height;
+    background: Theme.sheet;
+    if Menu.panel-width > 0px: Rectangle {
+        x: Menu.panel-left ? -Menu.panel-width : root.width;
+        width: Menu.panel-width;
+        background: Theme.list;
+        Shortcut {
+            x: parent.width - self.width - Menu.edge;
+            width: self.preferred-width;
+            command: "preview";
+        }
+    }
+    out property <length> field-width: field.width;
+    property <int> slots: min(9, Clips.rows.length - Clips.first-row, Clips.last-row - Clips.first-row + 1);
+    property <string> modifier: Keys.is-mac ? @tr("Cmd+") : @tr("Ctrl+");
+    property <bool> standard: Clips.row-keys[0] == "1"
+        && (slots < 2 || Clips.row-keys[1] == "2") && (slots < 3 || Clips.row-keys[2] == "3")
+        && (slots < 4 || Clips.row-keys[3] == "4") && (slots < 5 || Clips.row-keys[4] == "5")
+        && (slots < 6 || Clips.row-keys[5] == "6") && (slots < 7 || Clips.row-keys[6] == "7")
+        && (slots < 8 || Clips.row-keys[7] == "8") && (slots < 9 || Clips.row-keys[8] == "9");
+    pure function key-at(slot: int) -> string {
+        return slot < root.slots && slot < Clips.row-keys.length ? Clips.row-keys[slot] : "";
+    }
+    property <string> available: standard ? (slots == 1 ? "1" : "1–" + slots)
+        : key-at(0) + key-at(1) + key-at(2) + key-at(3) + key-at(4) + key-at(5) + key-at(6) + key-at(7) + key-at(8);
+    property <bool> long-query: TextTools.typed.character-count > 8;
+    QuietLabel {
+        x: Menu.column * 2;
+        width: max(0px, commands.x - self.x - Theme.gap);
+        text: Clips.count;
+        font-weight: TextTools.typed.is-empty ? 400 : 600;
+        visible: !root.long-query;
+    }
+    field := Rectangle {
+        x: Menu.edge;
+        width: (!root.long-query && !Clips.count.is-empty ? Menu.column * 2 : commands.x) - self.x - Theme.gap;
+        @children
+    }
+    commands := Action {
+        x: range.x - self.width - (range.width > 0px ? 2 * Menu.edge : 0px);
+        width: self.natural;
+        enabled: !Clips.question;
+        item: { id: "commands", action: TextTools.typed.character-count > 20 || range.width > 80px * Theme.scale || parent.width < 360px * Theme.scale ? ">" : root.commands-label };
+    }
+    range := QuietLabel {
+        x: parent.width - Menu.edge - self.width;
+        width: self.text.is-empty ? 0px : self.preferred-width;
+        text: root.slots <= 0 || root.available.is-empty || Clips.large || Clips.question ? "" : root.modifier + root.available;
+        color: Clips.control-held ? Theme.digit : Theme.quiet;
+    }
+}
+
+component Entry inherits Rectangle {
+    in property <ClipRow> data;
+    in property <bool> selected;
+    in property <bool> pointed;
+    in property <string> number;
+    property <bool> joined: root.selected && Clips.picked.length > 1;
+    property <bool> picture: !root.joined && (data.kind == PreviewKind.image || data.kind == PreviewKind.colour);
+    property <bool> code: !root.joined && data.kind == PreviewKind.code;
+    property <bool> overflow: data.pinned && !Clips.kept.is-empty && data.id == Clips.more-kept-at;
+    property <color> ink: selected ? Theme.on-selected : Theme.text;
+    property <color> quiet: selected ? Theme.on-selected : Theme.quiet;
+    property <length> media: picture ? (selected ? 126px : 46px) * Theme.scale : 0px;
+    property <length> start: Menu.column + media + (picture ? (selected ? 12px : 9px) * Theme.scale
+        : !selected && data.kind == PreviewKind.files ? 24px * Theme.scale : 0px);
+    property <bool> stacked;
+    property <length> meta: selected ? self.height - (stacked ? 56px : 46px) * Theme.scale : self.height / 2;
+    background: selected ? Theme.selected : root.pointed ? Theme.hover : data.pinned || data.marked ? Theme.marked : Theme.sheet;
+
+    if selected && Theme.outline: Rectangle {
+        x: 0;
+        width: 3 * Theme.stroke;
+        background: Theme.dyed ? Theme.outline-ink : Theme.digit;
+    }
+    Label {
+        x: 0;
+        y: root.selected ? 3px * Theme.scale : 0px;
+        width: Menu.column;
+        height: root.selected ? Menu.column : parent.height;
+        text: root.number;
+        horizontal-alignment: center;
+        font-size: root.selected ? Theme.row : Theme.title;
+        color: root.selected ? Theme.on-selected : Theme.digit;
+    }
+    if !data.order.is-empty && !selected: Label {
+        x: 4px * Theme.scale;
+        text: "✓";
+    }
+    if picture: Rectangle {
+        x: Menu.column;
+        y: (root.selected ? 12px : 4px) * Theme.scale;
+        width: root.media;
+        height: (root.selected ? 78px : 28px) * Theme.scale;
+        if root.data.kind == PreviewKind.colour: Rectangle {
+            background: root.data.colour;
+            border-width: root.selected ? 2 * Theme.stroke : Theme.stroke;
+            border-color: root.ink;
+        }
+        if root.data.kind == PreviewKind.image: Image {
+            width: 100%; height: 100%;
+            source: root.data.thumbnail;
+            image-fit: contain;
+        }
+    }
+    if !selected && data.kind == PreviewKind.files: Path {
+        x: Menu.column;
+        width: 15px * Theme.scale;
+        height: self.width;
+        viewbox-width: 16; viewbox-height: 16;
+        stroke: Theme.quiet; stroke-width: Theme.stroke;
+        commands: "M4 5 H1 V15 H10 V13 M5 1 H11 L15 5 V12 H5 Z M11 1 V5 H15";
+    }
+    age := QuietLabel {
+        x: parent.width - Menu.edge - self.width;
+        y: root.meta - self.height / 2;
+        width: data.pinned ? Menu.edge : self.preferred-width;
+        text: data.pinned || root.joined ? "" : data.age + data.age-unit;
+        color: root.quiet;
+    }
+    if data.pinned: Knot {
+        x: age.x;
+        y: root.meta - self.height / 2;
+        ink: root.selected ? Theme.on-selected : Theme.knot;
+        label: @tr("Kept");
+    }
+    more := QuietLabel {
+        x: age.x - self.width - (self.text.is-empty ? 0px : Theme.gap);
+        y: root.meta - self.height / 2;
+        visible: !root.overflow;
+        text: root.overflow ? @tr("Kept {}", Clips.kept) : root.selected || data.more.is-empty ? "" : "+" + data.more;
+        color: root.overflow && !root.selected ? Theme.knot : root.quiet;
+        font-weight: root.overflow ? 600 : 400;
+    }
+    excerpt := Rectangle {
+        x: root.start;
+        y: root.selected ? 10px * Theme.scale : 0px;
+        width: max(0px, (root.selected ? parent.width - Menu.edge : more.x - Theme.gap) - self.x);
+        height: root.selected ? (root.picture ? 22px : root.stacked ? 40px : 61px) * Theme.scale : parent.height;
+        clip: true;
+        property <[Span]> hits: root.joined ? [] : data.matches;
+        if excerpt.hits.length > 0: Found {
+            y: line.y;
+            height: line.height;
+            spans: excerpt.hits;
+            text: line.text;
+            font-size: line.font-size;
+            font-family: line.font-family;
+            wrap: line.wrap;
+            cut: !root.selected && line.preferred-width > line.width;
+            on-accent: root.selected;
+            ink: root.selected ? Theme.found-on-accent : data.marked || data.pinned ? Theme.found-on-marked : Theme.found;
+        }
+        if root.joined: Rectangle {
+            for i in min(3, Clips.picked.length): Label {
+                y: i * Theme.row / 2;
+                width: parent.width;
+                text: Clips.picked[i].line;
+                font-size: Theme.body + Theme.scale * 1px;
+                color: root.ink;
+                height: self.preferred-height;
+            }
+        }
+        if root.selected && !root.joined && !data.host.is-empty: Label {
+            y: 0;
+            width: parent.width;
+            text: data.host;
+            color: root.ink;
+            font-size: Theme.body + Theme.scale * 1px;
+        }
+        line := Label {
+            y: root.selected ? (data.host.is-empty ? 0px : Theme.row / 2) : (parent.height - self.height) / 2;
+            width: parent.width;
+            height: self.preferred-height;
+            max-lines: root.selected && !root.picture ? (root.stacked || !data.host.is-empty ? 2 : 3) : 1;
+            text: !root.selected ? data.line : root.joined ? "" : data.files.length > 0
+                ? data.line + "\n" + data.files[0] + (data.files.length > 1 ? "\n" + data.files[1] : "") + (data.second.is-empty ? "" : "   " + data.second)
+                : root.picture || data.second.is-empty ? data.line : data.line + "\n" + data.second;
+            color: root.ink;
+            font-family: root.code ? Theme.code-font : "";
+            font-size: root.code ? Theme.code * Theme.scale : root.selected ? Theme.body + Theme.scale * 1px : Theme.body;
+            wrap: root.selected && !root.picture ? word-wrap : no-wrap;
+            accessible-role: none;
+        }
+    }
+    if selected && picture: QuietLabel {
+        x: root.start;
+        y: 32px * Theme.scale;
+        vertical-alignment: top;
+        width: excerpt.width;
+        height: Theme.row;
+        wrap: word-wrap;
+        color: root.quiet;
+        text: data.kind == PreviewKind.colour ? data.second : data.size;
+    }
+    if selected: Rectangle {
+        x: root.start;
+        y: root.meta - Theme.small;
+        height: 2 * Theme.small;
+        width: max(0px, more.x - self.x - Theme.gap);
+        if !root.joined && data.source-matches.length > 0: Found {
+            spans: data.source-matches;
+            text: detail.text;
+            font-size: Theme.small;
+            cut: detail.preferred-width > detail.width;
+            on-accent: true;
+            ink: Theme.found-on-accent;
+        }
+        detail := QuietLabel {
+            width: parent.width;
+            height: parent.height;
+            text: root.joined ? @tr("{} clips, in the order you picked them", Clips.picked.length)
+                : root.picture || data.size.is-empty ? data.source : data.source.is-empty ? data.size : @tr("{}, {}", data.source, data.size);
+            color: root.quiet;
+        }
+    }
+    // A band that opened upwards can put its buttons under the second click.
+    function click-action(id: string) {
+        if !root.selected || !Clips.second-click() {
+            Clips.command(id);
+        }
+    }
+    if overflow && !Clips.question: Action {
+        x: more.x;
+        y: root.meta - Theme.row / 2;
+        width: more.width;
+        height: Theme.row;
+        item: { id: "show-kept", action: @tr("Kept {}", Clips.kept) };
+        ink: root.selected ? Theme.on-selected : Theme.knot;
+        bold: true;
+        clicked => { root.click-action(self.item.id); }
+    }
+    if selected && !Clips.question: actions := Rectangle {
+        x: Menu.column;
+        width: parent.width - self.x - Menu.edge;
+        property <bool> stack: primary.natural + secondary.preferred-width + Theme.double-gap > self.width;
+        init => { root.stacked = self.stack; }
+        changed stack => { root.stacked = self.stack; }
+        height: self.stack ? 44px * Theme.scale : Theme.row;
+        y: parent.height - self.height - (self.stack ? 0px : 2px * Theme.scale);
+        primary := Action {
+            x: 0; y: 0;
+            width: min(parent.width, self.natural);
+            height: parent.stack ? parent.height / 2 : parent.height;
+            item: Clips.primary;
+            clicked => { root.click-action(self.item.id); }
+            ink: Theme.on-selected; strong: self.ink;
+        }
+        secondary := Shortcut {
+            x: parent.stack ? 0px : primary.width + Theme.double-gap;
+            y: parent.stack ? primary.height : 0px;
+            width: min(parent.width, self.preferred-width);
+            height: primary.height;
+            command: root.joined ? "clear" : "preview";
+            clicked(id) => { root.click-action(id); }
+            ink: Theme.on-selected; strong: self.ink;
+        }
+    }
+}
+
+component Notice inherits Rectangle {
+    background: Theme.list;
+    TouchArea {
+        changed has-hover => { Clips.notice-pointed = self.has-hover; }
+        Rectangle { y: 0; height: Theme.stroke; background: Theme.line; }
+        body := Flickable {
+            x: Menu.edge;
+            y: 2px;
+            width: parent.width - 2 * self.x;
+            height: parent.height - self.y - (Clips.answers.length > 0 ? 31px * Theme.scale : 0px);
+            content-height: max(self.height, message.preferred-height);
+            message := Label {
+                // As in `FoundLabel`.
+                changed accessible-label => { }
+                width: body.width;
+                height: body.content-height;
+                text: Clips.notice;
+                font-size: Theme.body + 1px * Theme.scale;
+                font-weight: Clips.question || (Clips.answers.length > 0 && Clips.answers[0].key.is-empty && Clips.notice.character-count < 40) ? 600 : 400;
+                wrap: word-wrap;
+                accessible-live-region: polite;
+            }
+        }
+        for answer[i] in Clips.answers: Action {
+            framed: Clips.answer == i;
+            activate => { Clips.answered(i); }
+            x: i == 0 ? Menu.edge : parent.width - Menu.edge - self.width;
+            y: body.y + body.height;
+            height: parent.height - self.y;
+            width: min(self.natural, (parent.width - 2 * Menu.edge) / (Clips.answers.length > 1 ? 2 : 1));
+            item: !Clips.question || Clips.answer <= 0 ? answer : {
+                id: answer.id, action: answer.action,
+                key: i == 0 ? @tr("Esc") : i == Clips.answer ? @tr("Enter") : answer.key,
+            };
+            bold: !Clips.question && i == 0 && answer.key.is-empty;
+            ink: self.bold ? Theme.focus : i == 0 ? Theme.text : Theme.quiet;
+        }
+    }
+}
+
+component MenuList inherits Rectangle {
+    background: Theme.sheet;
+    property <bool> reserved: !Clips.notice.is-empty;
+
+    clips := ListView {
+        visible: !Clips.large;
+        x: Menu.left;
+        y: 0;
+        width: parent.width - Menu.panel-width;
+        height: parent.height - (root.reserved ? 2 * Theme.row : 0px);
+        extra: Menu.band - Theme.row;
+        overlap: 0;
+
+        for clip[index] in Clips.rows: slot := Slot {
+            place: index;
+            data: clip;
+            list: clips.room;
+            offset: clips.content-y;
+
+            Entry {
+                data: clip;
+                selected: slot.selected;
+                pointed: slot.pointed;
+                number: slot.number;
+            }
+        }
+    }
+
+    if !Clips.nothing.is-empty && (!root.reserved || clips.height >= 2 * Theme.row): Rectangle {
+        x: Menu.left + Menu.column;
+        width: clips.width - Menu.column - Menu.edge;
+        y: 6px * Theme.scale;
+        height: 2 * Theme.row;
+        Label {
+            x: 0; y: 0;
+            height: Theme.row;
+            font-size: Theme.title;
+            text: Clips.nothing;
+        }
+        if TextTools.typed.is-empty: QuietLabel {
+            x: 0; y: Theme.row - Theme.gap;
+            width: parent.width;
+            height: max(Theme.row, self.preferred-height);
+            wrap: word-wrap;
+            text: @tr("Copy text or a picture to see it here.");
+        }
+        if !TextTools.typed.is-empty: Shortcut {
+            x: 0;
+            y: Theme.row - Theme.gap;
+            width: self.preferred-width;
+            height: Theme.row;
+            command: "clear";
+            strong: Theme.focus;
+        }
+    }
+    ListMark {
+        visible: !Clips.control-held && !Clips.question && !Clips.large;
+        x: clips.x; y: 0;
+        width: clips.width;
+        height: clips.height;
+        inset: 2px;
+        view: clips.height;
+        content: clips.content-height;
+        offset <=> clips.content-y;
+    }
+    if !Clips.large && (Clips.keys-go-to == KeysGoTo.places || Clips.keys-go-to == KeysGoTo.actions): Choices {
+        x: clips.x;
+        y: 0;
+        width: clips.width;
+        height: clips.height;
+    }
+    if Clips.question: TouchArea { height: clips.height; }
+    if root.reserved: Notice {
+        x: clips.x;
+        y: clips.height;
+        width: clips.width;
+        height: 2 * Theme.row;
+    }
+    if Menu.panel-width > 0px || Clips.large: Rectangle {
+        x: Clips.large ? clips.x : Menu.panel-left ? 0px : clips.width;
+        y: 0;
+        width: Clips.large ? clips.width : Menu.panel-width;
+        height: Clips.large ? clips.height : parent.height;
+        background: Theme.list;
+        ClipPreview {
+            x: Menu.edge;
+            y: 0;
+            width: parent.width - self.x - Theme.gap;
+            height: parent.height - (Clips.large ? Theme.row : 0px);
+        }
+        // Beside the menu it stands in the header.
+        if Clips.large: Shortcut {
+            x: parent.width - self.width - Menu.edge;
+            y: parent.height - self.height;
+            width: self.preferred-width;
+            height: Theme.row;
+            command: "preview";
+        }
+    }
+}
+
+export component MenuPage inherits Rectangle {
+    in property <string> commands-label: @tr("> Commands");
+    property <length> left: Menu.left + Menu.edge;
+    property <length> right: self.width - self.left - header.field-width;
+    changed left => { Clips.search-left = root.left; }
+    changed right => { Clips.search-right = root.right; }
+    init => {
+        Clips.search-left = root.left;
+        Clips.search-right = root.right;
+    }
+    header := MenuHeader {
+        x: Menu.left; y: 0;
+        width: parent.width - Menu.panel-width;
+        commands-label: root.commands-label;
+        @children
+    }
+    MenuList {
+        y: Clips.search-height;
+        height: parent.height - self.y;
+    }
+}

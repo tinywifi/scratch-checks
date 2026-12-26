@@ -1,0 +1,574 @@
+import { Theme } from "theme.slint";
+import { Fade, ListView, ScrollMark } from "list.slint";
+import { Label, QuietLabel } from "parts.slint";
+
+// A part of a label that was typed.
+export struct Hit {
+    // The label up to the end of that part.
+    upto: string,
+    text: string,
+}
+
+// A row that a person picks with the keys of the search field, which keeps the focus. The groups use
+// the same.
+export struct PickRow {
+    // What it stands for. Nobody goes by the place of a row.
+    id: string,
+    // A quiet word above it, as "kept" in the list of clips, or only a line.
+    heading: string,
+    line-above: bool,
+    // Quiet, in the place where a clip has its age.
+    number: string,
+    depth: int,
+    label: string,
+    // A label that starts from the right.
+    rtl: bool,
+    hits: [Hit],
+    // Quiet, behind the label. It is the first to be cut.
+    beside: string,
+    // Quiet, at the end of the row, and never cut. A row without the room for it has none.
+    note: string,
+    // Everything above in words, for screen readers.
+    spoken: string,
+    // What stands on the right for the marked row, with `aside` in small print beneath.
+    text: string,
+    aside: string,
+    // Where it is, in small print there too. It belongs into `spoken`, so nothing else reads it out.
+    place: string,
+}
+
+// theme.slint gets a colour for this with the marks in the list of clips. It then goes in here.
+global Marks {
+    out property <color> on-accent: Theme.accent.mix(Theme.on-accent.to-hsv().value > 0.5 ? #000000 : #ffffff, 70%);
+}
+
+// What the keys do on this screen and on that of the groups. A frame cannot call the functions of a
+// screen that it shows only now and then, so the globals do the commands.
+export global Moves {
+    // The row to go to, or -1 for a command that does not move the mark.
+    pure public function row(command: string, from: int, count: int, page: int) -> int {
+        let by = command == "up" ? -1 : command == "down" ? 1 : command == "page-up" ? -page : command == "page-down" ? page : command == "first" ? -count : command == "last" ? count : 0;
+        return by == 0 ? -1 : max(0, min(from + by, count - 1));
+    }
+
+    // How far the text on the right moves down.
+    pure public function scroll(command: string, height: length) -> length {
+        let page = height - Theme.row;
+        return command == "scroll-up" ? 2 * Theme.row : command == "scroll-down" ? -2 * Theme.row : command == "scroll-page-up" ? page : command == "scroll-page-down" ? -page : 0px;
+    }
+}
+
+component Entry inherits Rectangle {
+    in property <PickRow> data;
+    in property <bool> marked;
+    in property <length> indent;
+    in property <bool> locked;
+    callback picked();
+    callback chosen();
+
+    property <color> ink: root.marked ? Theme.on-accent : Theme.text;
+    property <color> quiet-ink: root.marked ? Theme.on-accent : Theme.quiet;
+    property <int> quiet-weight: root.marked ? Theme.on-accent-weight : 400;
+
+    height: Theme.row;
+
+    Rectangle {
+        x: Theme.gap;
+        width: parent.width - Theme.gap - Theme.rail;
+        height: parent.height - 2px;
+        border-radius: Theme.radius;
+        background: root.marked ? Theme.accent : touch.has-hover ? Theme.hover : transparent;
+        border-width: root.marked ? Theme.accent-border : 0px;
+        border-color: Theme.outline-ink;
+    }
+
+    // Screen readers get one name for the whole row, so its parts stay out of the tree.
+    QuietLabel {
+        accessible-role: none;
+        x: 0;
+        width: 46px;
+        horizontal-alignment: right;
+        text: root.data.number;
+        color: root.quiet-ink;
+        font-weight: root.quiet-weight;
+    }
+
+    room := Rectangle {
+        property <bool> noted: !root.data.note.is-empty && self.width - note.preferred-width > 80px;
+        property <length> left: self.width - (self.noted ? note.width + Theme.gap : 0px);
+
+        x: Theme.edge + root.indent;
+        width: root.width - self.x - Theme.gap - Theme.rail;
+
+        for hit in root.data.hits: mark := Rectangle {
+            property <length> end: upto.preferred-width;
+            property <length> start: max(0px, self.end - part.preferred-width);
+            // The ellipsis stands for what is under it.
+            property <length> seen: label.cut ? label.width - Theme.body : label.width;
+
+            x: label.x + (root.data.rtl ? label.width - min(self.end, self.seen) : self.start);
+            width: max(0px, min(self.end, self.seen) - self.start);
+            // Less than a letter would only be a stroke before the ellipsis.
+            visible: self.width > 4px;
+            height: label.preferred-height;
+            border-radius: 2px;
+            background: root.marked ? Marks.on-accent : Theme.marked;
+
+            upto := Label {
+                accessible-role: none;
+                visible: false;
+                text: hit.upto;
+            }
+
+            part := Label {
+                accessible-role: none;
+                visible: false;
+                text: hit.text;
+            }
+        }
+
+        label := Label {
+            property <bool> cut: self.preferred-width > room.left;
+
+            accessible-role: none;
+            x: 0;
+            width: min(ceil(self.preferred-width / 1px) * 1px, room.left);
+            text: root.data.label;
+            color: root.ink;
+        }
+
+        if !root.data.beside.is-empty && room.left - label.width > 40px: QuietLabel {
+            accessible-role: none;
+            x: label.width + Theme.gap;
+            width: room.left - self.x;
+            text: root.data.beside;
+            color: root.quiet-ink;
+            font-weight: root.quiet-weight;
+        }
+
+        note := QuietLabel {
+            accessible-role: none;
+            x: parent.width - self.width;
+            width: self.preferred-width;
+            visible: room.noted;
+            text: root.data.note;
+            color: root.quiet-ink;
+            font-weight: root.quiet-weight;
+        }
+    }
+
+    touch := TouchArea {
+        enabled: !root.locked;
+        clicked => { root.picked(); }
+        double-clicked => { root.chosen(); }
+    }
+}
+
+// The left side. It looks and moves like the list of clips.
+export component PickList inherits Rectangle {
+    // For screen readers.
+    in property <string> name;
+    in property <[PickRow]> rows;
+    in property <int> marked;
+    // How far in the deepest row is.
+    in property <int> deepest;
+    // Goes up with every key that brings the marked row back into view.
+    in property <int> keys;
+    // There are headings between the rows, up to one for every two of them. They take room in a page
+    // too, and what they push out of it would never come into view.
+    in property <bool> headed;
+    // One row stays in view as a landmark.
+    out property <int> page: max(1, root.headed ? floor(min(scroll.height / Theme.row * 2 / 3, scroll.height / Theme.row - 2)) : floor(scroll.height / Theme.row) - 1);
+    // What stands in for the list while it is empty.
+    in property <string> nothing;
+    // Neither the mouse nor the keys move the mark.
+    in property <bool> locked;
+    // A person went to that row.
+    callback picked(row: int);
+    callback chosen(row: int);
+
+    property <bool> has-mark: root.marked >= 0 && root.marked < root.rows.length;
+    property <PickRow> now: root.rows[root.marked];
+    // False once a person used the mouse in the list, so that nothing pulls it away.
+    property <bool> follow: true;
+    // At least two thirds are for the names, however deep the groups go.
+    property <length> step: root.deepest == 0 ? 0px : min(14px, (root.width - Theme.edge - Theme.gap - Theme.rail) / 3 / root.deepest);
+
+    // One for all three. After a jump over rows that Slint has not measured, it puts the row into place
+    // with the next layout, and gives that up if it is asked again before.
+    property <{ marked: int, keys: int, height: length }> wanted: { marked: root.marked, keys: root.keys, height: root.height };
+    property <int> last-keys;
+
+    init => { root.last-keys = root.keys; }
+    changed wanted => {
+        root.follow = root.follow || root.keys != root.last-keys;
+        root.last-keys = root.keys;
+        root.show-mark();
+    }
+
+    public function come-back() {
+        root.follow = true;
+        root.show-mark();
+    }
+
+    function show-mark() {
+        if root.follow {
+            // In a short list an extra neighbour can push an unseen command
+            // past the edge on Page Down when a heading also takes a row.
+            if root.headed && scroll.height < 5 * Theme.row {
+                scroll.ensure-row-visible(root.marked, ScrollBehavior.instant);
+                return;
+            }
+            // The rows beside it stay in view too, so that the mark keeps clear of both edges.
+            let before = scroll.content-y;
+            scroll.ensure-row-visible(max(root.marked - 1, 0), ScrollBehavior.instant);
+            // On the way up it is there already.
+            if scroll.content-y <= before {
+                scroll.ensure-row-visible(min(root.marked + 1, root.rows.length - 1), ScrollBehavior.instant);
+            }
+        }
+    }
+
+    scroll := ListView {
+        accessible-role: list;
+        accessible-label: root.name;
+        accessible-item-count: root.rows.length;
+        flicked => { root.follow = false; }
+
+        for row[index] in root.rows: VerticalLayout {
+            width: scroll.width;
+            // Inside the list, so that rows scroll out under the lines above and below it.
+            padding-top: index == 0 ? Theme.gap : 0;
+            padding-bottom: index == root.rows.length - 1 ? Theme.gap : 0;
+
+            if !row.heading.is-empty: Rectangle {
+                height: Theme.row;
+
+                QuietLabel {
+                    x: Theme.edge;
+                    width: parent.width - self.x - Theme.gap - Theme.rail;
+                    text: row.heading;
+                }
+            }
+
+            if row.line-above: Rectangle {
+                height: 2 * Theme.gap;
+
+                Rectangle {
+                    x: Theme.edge;
+                    width: parent.width - self.x - Theme.gap - Theme.rail;
+                    height: 1px;
+                    background: Theme.line;
+                }
+            }
+
+            entry := Entry {
+                data: row;
+                marked: index == root.marked;
+                indent: row.depth * root.step;
+                locked: root.locked;
+                picked => {
+                    // Nothing may move under the pointer, or a double click would hit two rows.
+                    root.follow = false;
+                    root.picked(index);
+                }
+                chosen => { root.chosen(index); }
+
+                accessible-role: list-item;
+                accessible-label: row.spoken;
+                accessible-description: row.aside.is-empty ? row.text : row.text + " " + row.aside;
+                accessible-enabled: !root.locked;
+                accessible-item-index: index;
+                accessible-item-selectable: true;
+                accessible-item-selected: self.marked;
+                accessible-action-default => {
+                    if !root.locked {
+                        root.picked(index);
+                        root.chosen(index);
+                    }
+                }
+            }
+        }
+    }
+
+    if root.rows.length == 0: Text {
+        x: Theme.edge;
+        y: Theme.gap + 6px;
+        width: parent.width - self.x - Theme.gap - Theme.rail;
+        text: root.nothing;
+        color: Theme.quiet;
+        font-size: Theme.body;
+        line-height-factor: 1.2;
+        wrap: word-wrap;
+    }
+
+    Fade {
+        spare: Theme.gap;
+        content: scroll.content-height;
+        offset: scroll.content-y;
+    }
+
+    ScrollMark {
+        height: parent.height - 2 * Theme.gap;
+        inset: 6px;
+        spare: Theme.gap;
+        view: scroll.height;
+        content: scroll.content-height;
+        offset <=> scroll.content-y;
+        dragged => { root.follow = false; }
+    }
+
+    // The focus stays in the search field, so nothing else would tell a screen reader what is marked.
+    // With `visible: false` it would not be told either.
+    news := Rectangle {
+        x: 0;
+        y: 0;
+        width: 1px;
+        height: 1px;
+        accessible-role: text;
+        accessible-label: root.locked ? "" : !root.has-mark ? root.nothing : root.now.text.is-empty ? root.now.spoken : root.now.spoken + ". " + root.now.text;
+        accessible-live-region: polite;
+    }
+}
+
+export component Paragraph inherits Text {
+    in property <bool> quiet;
+    in property <bool> rtl;
+
+    color: root.quiet ? Theme.quiet : Theme.text;
+    font-size: root.quiet ? Theme.small : Theme.body;
+    line-height-factor: 1.2;
+    horizontal-alignment: root.rtl ? right : left;
+    wrap: word-wrap;
+    overflow: elide;
+}
+
+// The right side, where a clip has its preview, up to the edge of the window. What goes inside is a
+// little wider than the text above it on both sides, to leave room for the marks of the controls, and
+// ends 12px before the edge, so that nothing lies under the scroll mark.
+export component PickPane inherits Rectangle {
+    in property <string> source;
+    in property <string> detail;
+    // Another thing starts at the top again.
+    in property <string> subject;
+    in-out property <length> content-y;
+    // What of it can be seen, and what there is.
+    out property <length> view: scroll.height;
+    out property <length> content-height: scroll.content-height;
+
+    property <length> inset: Theme.gap;
+    property <length> measure: root.width - 12px - root.inset;
+
+    changed subject => { root.content-y = 0; }
+
+    function go-to(y: length) {
+        root.content-y = y.clamp(min(0px, scroll.height - scroll.content-height), 0px);
+    }
+
+    // For the control in focus, given by its place in the window.
+    public function show(y: length, height: length) {
+        let top = y - scroll.absolute-position.y;
+        if top + height > scroll.height - Theme.gap {
+            root.go-to(root.content-y - (top + height - scroll.height + Theme.gap));
+        } else if top < 0px {
+            root.go-to(root.content-y - top);
+        }
+    }
+
+    head := HorizontalLayout {
+        x: 0;
+        y: 0;
+        width: root.measure;
+        height: max(Theme.row, self.preferred-height);
+        spacing: Theme.gap;
+
+        QuietLabel {
+            text: root.source;
+            // It may be the only place for the whole of it.
+            wrap: word-wrap;
+            max-lines: 3;
+            horizontal-stretch: 1;
+        }
+
+        if !root.detail.is-empty: QuietLabel {
+            text: root.detail;
+            horizontal-alignment: right;
+        }
+    }
+
+    Rectangle {
+        x: -root.inset;
+        // The first line sits level with the second row of the list.
+        y: head.height + 4px;
+        width: parent.width + root.inset;
+        height: parent.height - self.y;
+
+        scroll := Flickable {
+            mouse-drag-pan-enabled: false;
+            content-y <=> root.content-y;
+            content-height: lines.preferred-height;
+
+            lines := VerticalLayout {
+                x: 0;
+                y: 0;
+                width: root.measure + 2 * root.inset;
+                padding-bottom: 2 * Theme.gap;
+                alignment: start;
+
+                @children
+            }
+        }
+
+        Fade {
+            spare: 2 * Theme.gap;
+            content: scroll.content-height;
+            offset: root.content-y;
+        }
+
+        ScrollMark {
+            y: 0;
+            height: parent.height - Theme.gap;
+            inset: 4px;
+            spare: 2 * Theme.gap;
+            view: scroll.height;
+            content: scroll.content-height;
+            offset <=> root.content-y;
+        }
+    }
+}
+
+export global Commands {
+    // Change them in place, then call `settle`.
+    in property <[PickRow]> rows;
+    // For screen readers, "Commands".
+    in property <string> name;
+    in property <string> nothing;
+    out property <int> marked;
+    out property <string> marked-id;
+    out property <int> keys;
+    // The screen says how much of it there is.
+    in property <int> page: 1;
+    in-out property <length> text-y;
+    in property <length> text-view;
+    in property <length> text-height;
+
+    // The mark went to another command, by a person or by `settle`. The footer depends on it.
+    callback moved(id: string);
+    callback chosen(id: string);
+
+    // Belongs after every change of the rows. `row` is where the one with `marked-id` stands now, or
+    // -1, also when the list opens. `best` is the one to mark instead, and for whoever types. With -1 none is
+    // marked until a person moves.
+    public function settle(row: int, best: int, typing: bool) {
+        self.marked = typing || row < 0 ? best : row;
+        if typing || row < 0 {
+            self.keys += 1;
+        }
+        self.name-mark(row < 0);
+    }
+
+    // Does a command of the key map by its id. False means that it has no place here, and the frame is
+    // not to do it for the clips either. `held` is for a key that repeats.
+    public function run(command: string, held: bool) -> bool {
+        // In the smallest window a heading can take the third command's place.
+        let step = command == "page-up" ? -1 : 1;
+        let near-heading = self.page == 3 && (command == "page-up" || command == "page-down") && (
+            !self.rows[self.marked].heading.is-empty ||
+            !self.rows[self.marked + step].heading.is-empty ||
+            !self.rows[self.marked + 2 * step].heading.is-empty ||
+            !self.rows[self.marked + 3 * step].heading.is-empty);
+        let row = Moves.row(command, self.marked, self.rows.length, near-heading ? 2 : self.page);
+        let by = Moves.scroll(command, self.text-view);
+        if row >= 0 {
+            self.go-to(row);
+            self.keys += 1;
+        } else if by != 0px {
+            self.text-y = (self.text-y + by).clamp(min(0px, self.text-view - self.text-height), 0px);
+        } else if command == "paste" {
+            if !held && !self.marked-id.is-empty {
+                self.chosen(self.marked-id);
+            }
+        } else {
+            return false;
+        }
+        return true;
+    }
+
+    public function go-to(row: int) {
+        self.marked = row;
+        self.name-mark(false);
+    }
+
+    function name-mark(anew: bool) {
+        let id = self.marked < self.rows.length ? self.rows[self.marked].id : "";
+        if anew || id != self.marked-id {
+            self.marked-id = id;
+            self.moved(id);
+        }
+    }
+}
+
+export component CommandsScreen inherits Rectangle {
+    property <PickRow> now: Commands.rows[Commands.marked];
+
+    // The focus stays in the search field.
+    public function open() {
+        list.come-back();
+    }
+
+    list := PickList {
+        x: 0;
+        // A whole number of pixels keeps the line beside it sharp, as in the list of clips.
+        width: round(0.4 * root.width / 1phx) * 1phx;
+        name: Commands.name;
+        rows: Commands.rows;
+        headed: true;
+        marked: Commands.marked;
+        keys: Commands.keys;
+        init => { Commands.page = self.page; }
+        changed page => { Commands.page = self.page; }
+        nothing: Commands.nothing;
+        picked(row) => { Commands.go-to(row); }
+        chosen(row) => { Commands.chosen(Commands.rows[row].id); }
+    }
+
+    line := Rectangle {
+        x: list.width;
+        width: 1px;
+        background: Theme.line;
+    }
+
+    pane := PickPane {
+        x: line.x + line.width + 20px;
+        y: Theme.gap;
+        width: parent.width - self.x;
+        height: parent.height - self.y;
+        source: root.now.label;
+        detail: root.now.note;
+        subject: Commands.marked-id;
+        content-y <=> Commands.text-y;
+        init => {
+            Commands.text-view = self.view;
+            Commands.text-height = self.content-height;
+        }
+        changed view => { Commands.text-view = self.view; }
+        changed content-height => { Commands.text-height = self.content-height; }
+
+        VerticalLayout {
+            padding-left: Theme.gap;
+            padding-right: Theme.gap;
+            spacing: Theme.gap;
+
+            Paragraph {
+                text: root.now.text;
+                rtl: root.now.rtl;
+            }
+
+            if !root.now.aside.is-empty: Paragraph {
+                text: root.now.aside;
+                rtl: root.now.rtl;
+                quiet: true;
+            }
+        }
+    }
+}

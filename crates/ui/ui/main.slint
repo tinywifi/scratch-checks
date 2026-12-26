@@ -1,0 +1,838 @@
+import { Palette } from "std-widgets.slint";
+import { Theme, LookName } from "theme.slint";
+import { Clips, ClipRow, KeyHint, KeysGoTo, PreviewData, PreviewKind, Span, WrappedCode } from "clips.slint";
+import { StartScreen } from "start.slint";
+import { LookScreen } from "look.slint";
+export { Start, PictureSize } from "look.slint";
+export { Sheet } from "sheet.slint";
+import { SheetPage } from "sheet.slint";
+import { Menu, MenuPage } from "menu.slint";
+import { WorkbenchPage } from "workbench.slint";
+import { GlidePage } from "glide.slint";
+import { StillPage } from "still.slint";
+import { InsetPage } from "inset.slint";
+import { Calm, Keys, Label, QuietLabel } from "parts.slint";
+import { Describe, Described, Descriptions, Help } from "describe.slint";
+import { Frame, Screen } from "frame.slint";
+import { CommandsScreen } from "commands.slint";
+import { CompareScreen } from "compare.slint";
+import { EditorScreen } from "editor.slint";
+import { Groups, GroupsScreen, GroupStep } from "groups.slint";
+import { KeysScreen } from "keys.slint";
+import { QrScreen } from "qr.slint";
+import { RulesScreen } from "rules.slint";
+import { ScriptsScreen } from "scripts.slint";
+import { SettingsScreen } from "settings.slint";
+import { StatusScreen } from "status.slint";
+import { SyncScreen } from "sync.slint";
+import { TextScreen, TextTools } from "text.slint";
+import { TransferScreen } from "transfer.slint";
+import { UnlockScreen } from "unlock.slint";
+
+// The tests need Palette to stand in for the system, and Keys for the kind of keyboard. The app sets
+// Theme.wanted.
+export { Palette, Theme, LookName, Clips, ClipRow, KeyHint, PreviewData, PreviewKind, Span, WrappedCode }
+export { FileColours } from "theme.slint";
+export { KeysGoTo, Place, PreviewFile } from "clips.slint";
+export { Menu } from "menu.slint";
+export { SlipLine } from "marks.slint";
+export { Keys } from "parts.slint";
+export { Describe, Help } from "describe.slint";
+export { Frame, Screen } from "frame.slint";
+
+// Everything on the screens that the app fills.
+export { ChangeKind, ChangeLine, ChangeRow } from "changes.slint";
+export { Commands, Hit, PickRow } from "commands.slint";
+export { Compare } from "compare.slint";
+export { Editor, EditorAct, EditorPart, EditorWords } from "editor.slint";
+export { GroupAction, Groups, GroupStep } from "groups.slint";
+export { KeyList, KeyRow, KeyWords } from "keys.slint";
+export { Qr } from "qr.slint";
+export { ReadyRule, RuleField, RuleKind, RuleList, RuleRow, Rules, RuleSpot, RuleStep, RuleSwitch } from "rules.slint";
+export { ScriptChange, ScriptList, ScriptRow, ScriptWords } from "scripts.slint";
+export { SettingInFocus, SettingKind, SettingLine, SettingRow, Settings, SettingsNotice, SettingsSection } from "settings.slint";
+export { Condition, StatusFact, StatusPoint } from "status.slint";
+export { SyncAddress, SyncComputer, SyncField, Syncing, SyncPage, SyncRow, SyncSwitch } from "sync.slint";
+export { NamePart, TextTools, ToolRow, ToolText } from "text.slint";
+export { BackupLine, Transfer, TransferAction, TransferPage } from "transfer.slint";
+export { Passwords, Unlock, UnlockPage } from "unlock.slint";
+
+component Magnifier inherits Rectangle {
+    // Whole pixels of the screen, so that the ring is as strong as the handle.
+    property <length> stroke: floor(1.1px / 1phx) * 1phx;
+    width: 12px;
+    height: 12px;
+
+    Rectangle {
+        x: 0;
+        y: 0;
+        width: 9px;
+        height: 9px;
+        border-radius: self.width / 2;
+        border-width: root.stroke;
+        border-color: Theme.quiet;
+    }
+
+    // The handle, one pixel of the screen after the other.
+    for step in ceil(4px / 1phx): Rectangle {
+        x: 7.5px + step * 1phx;
+        y: self.x;
+        width: root.stroke;
+        height: root.stroke;
+        background: Theme.quiet;
+    }
+}
+
+component Gear inherits Rectangle {
+    in property <color> ink;
+    // All in whole pixels of the screen, or the teeth would differ from each other.
+    property <length> tooth: round(2.4px / 1phx) * 1phx;
+    property <length> long: floor(2px / 1phx) * 1phx;
+    property <length> stroke: round(1.6px / 1phx) * 1phx;
+    property <length> size: self.tooth + 2 * floor(6px / 1phx) * 1phx;
+    // The slanted teeth are drawn like the handle of the magnifier, and end as far out as the others.
+    property <length> bit: round(1.7px / 1phx) * 1phx;
+    property <length> corner: round((0.5 - sqrt(2) / 4) * self.size / 1phx) * 1phx;
+    width: self.size;
+    height: self.size;
+
+    Rectangle {
+        x: root.long;
+        y: root.long;
+        width: root.size - 2 * root.long;
+        height: self.width;
+        border-radius: self.width / 2;
+        border-width: root.stroke;
+        border-color: root.ink;
+    }
+
+    for side in 2: Rectangle {
+        x: side * (root.size - root.long);
+        y: (root.size - root.tooth) / 2;
+        width: root.long;
+        height: root.tooth;
+        background: root.ink;
+    }
+
+    for side in 2: Rectangle {
+        x: (root.size - root.tooth) / 2;
+        y: side * (root.size - root.long);
+        width: root.tooth;
+        height: root.long;
+        background: root.ink;
+    }
+
+    for step in floor(1.5px / 1phx): Rectangle {
+        property <length> near: root.corner + step * 1phx;
+        property <length> far: root.size - self.near - root.bit;
+
+        for side in 4: Rectangle {
+            x: mod(side, 2) == 0 ? near : far;
+            y: side < 2 ? near : far;
+            width: root.bit;
+            height: root.bit;
+            background: root.ink;
+        }
+    }
+}
+
+component KeyHelp inherits Described {
+    in property <KeyHint> hint;
+    in property <bool> leads;
+    out property <length> words: both.preferred-width;
+
+    help: { label: root.hint.label, description: root.hint.description };
+
+    both := HorizontalLayout {
+        spacing: 5px;
+
+        QuietLabel {
+            text: root.hint.key;
+            color: Theme.text;
+        }
+
+        QuietLabel {
+            text: root.hint.action;
+            color: root.leads && root.pointed ? Theme.text : Theme.quiet;
+            accessible-description: root.hint.description;
+        }
+    }
+}
+
+// The way back for a person who has only a mouse.
+component KeyButton inherits KeyHelp {
+    min-width: root.words;
+    leads: true;
+    clicked => { Clips.command(root.hint.id); }
+
+    accessible-role: button;
+    accessible-label: root.hint.action;
+    // As in `FoundLabel`.
+    changed accessible-label => { }
+    accessible-description: root.hint.description;
+    accessible-action-default => { Clips.command(root.hint.id); }
+}
+
+export component MainWindow inherits Window {
+    // Set a new model for every search, which goes back to the selection. For any other change, change
+    // the model in place: a list that a person has scrolled then stays where it is.
+    in-out property <[ClipRow]> rows <=> Clips.rows;
+    // With several clips marked, this is the one that was picked last, and it is one of them.
+    in-out property <int> selected <=> Clips.selected;
+    // On a screen that is searched it belongs to that one.
+    in-out property <string> query <=> TextTools.typed;
+    // "12 / 140" for a search and "140" otherwise, or empty. The app writes it, because a search may
+    // stop counting: "200+ / 14,000".
+    in-out property <string> count <=> Clips.count;
+    // What a screen reader is told instead of the selected clip while it is not empty: "12 matches" half
+    // a second after the last key of a search, and "3 clips selected" when the marks change. Moving on
+    // with an arrow key or the mouse empties it.
+    in-out property <string> status <=> Clips.status;
+    in-out property <PreviewData> preview <=> Clips.preview;
+    // The room for an image in pixels of the screen. Larger ones are best scaled down beforehand.
+    out property <physical-length> preview-width <=> Clips.preview-width;
+    out property <physical-length> preview-height <=> Clips.preview-height;
+    in-out property <string> notice <=> Clips.notice;
+    // The rows are still being looked up, so an empty list means nothing yet.
+    in-out property <bool> loading <=> Clips.loading;
+    // Why an empty list without a search is empty, where "Nothing copied yet" would not be true.
+    in-out property <string> empty-text <=> Clips.empty-text;
+    // What the footer shows while there is no notice, the most important first. Without room for all
+    // of them, the last ones are left out.
+    in-out property <[KeyHint]> keys <=> Clips.keys;
+    // The words and the key of the button for the settings. cues::key_hint makes them.
+    in-out property <KeyHint> settings <=> Clips.settings;
+    // What the first nine rows on screen show in the place of their age while Control or Cmd is held,
+    // an empty text for a row without a key.
+    in-out property <[string]> row-keys <=> Clips.row-keys;
+
+    // Every key press comes here first. True means that it is dealt with, false leaves it to the
+    // search field. The window has no keys of its own.
+    callback key(text: string, modifiers: KeyboardModifiers, repeated: bool) -> bool;
+    callback preview-resized();
+    callback dismissed();
+
+    out property <bool> searching: input.has-focus;
+
+    property <bool> focused: input.has-focus || gear.has-focus;
+    // Where a click elsewhere closes the window. On every other screen people look something up there.
+    property <bool> brief: Frame.shown == Screen.clips || (Frame.shown == Screen.commands && !Frame.asked-by-screen);
+    property <bool> searched: Frame.title.is-empty;
+    // The look has the whole window there, and only the search field is the window's. Every other page
+    // stands between the shared bar and footer.
+    property <bool> on-clips: Frame.shown == Screen.clips;
+    property <bool> has-selection: root.selected >= 0 && root.selected < root.rows.length;
+    property <bool> held-down;
+    // The question is read with the sentence that asks it, and here the answer that has the focus. The
+    // places and the actions have no focus of their own, so what the arrow keys are at is read here too.
+    property <string> news: Clips.question ? Clips.answers[max(0, Clips.answer)].action
+        : root.on-clips && Clips.answer >= 0 ? Clips.answers[Clips.answer].action
+        : root.on-clips && Clips.keys-go-to == KeysGoTo.places ? Clips.name-of-place(Clips.place-marked)
+        : root.on-clips && Clips.keys-go-to == KeysGoTo.actions ? (Clips.action < 0 ? Clips.primary.action : Clips.keys[Clips.action].action)
+        : !root.status.is-empty ? root.status : root.has-selection ? Clips.label-of(root.rows[root.selected]) : Clips.nothing;
+
+    title: "Hoardling";
+    // These are also in opening.rs.
+    preferred-width: (Theme.look == LookName.sheet ? 832px : Theme.look == LookName.workbench ? 860px : Theme.look == LookName.glide ? 680px : Theme.look == LookName.still ? 492px : 380px) * Theme.scale;
+    preferred-height: (Theme.look == LookName.sheet ? 520px : Theme.look == LookName.menu ? 460px : Theme.look == LookName.workbench ? 528px : Theme.look == LookName.glide ? 580px : Theme.look == LookName.still ? 426px : 368px) * Theme.scale;
+    min-width: Frame.shown == Screen.start ? 760px : (Theme.look == LookName.menu || Theme.look == LookName.inset ? 380px : Theme.look == LookName.workbench ? 640px : 480px) * Theme.scale + (Theme.look == LookName.menu ? Menu.panel-width : 0px);
+    // The menu of an empty history is one sentence high.
+    min-height: Frame.shown == Screen.start ? 550px : (Theme.look == LookName.menu && root.rows.length == 0 ? 120px : Theme.look == LookName.still ? 346px : Theme.look == LookName.inset ? 275px : 260px) * Theme.scale;
+    no-frame: true;
+    resize-border-width: 5px;
+    background: Theme.surface;
+    default-font-size: Theme.body;
+    forward-focus: input;
+
+    changed focused => {
+        Clips.follow = true;
+        if !root.brief {
+            Clips.control-held = false;
+            Clips.picking = false;
+        } else if root.focused {
+            // The window may have lost it at the button, and typing always searches at first.
+            input.focus();
+        } else {
+            Clips.control-held = false;
+            Clips.picking = false;
+            Clips.drop-status();
+            root.dismissed();
+        }
+    }
+    changed rows => {
+        // Without rows there is no place to stay at, and the list then lets go of all it has built.
+        Clips.follow = Clips.follow || root.rows.length == 0;
+        root.show-selection();
+    }
+    changed status => {
+        if !root.status.is-empty {
+            Clips.typing = false;
+        }
+    }
+    // Like the texts of the preview, in a hidden window.
+    changed news => { }
+    changed selected => { root.show-selection(); }
+    property <bool> composing: !input.preedit-text.is-empty;
+    changed composing => { Clips.composing = root.composing; }
+    property <bool> wants-preview: Clips.wants-preview;
+    changed wants-preview => { root.preview-resized(); }
+    changed preview-width => { root.preview-resized(); }
+    changed preview-height => {
+        root.preview-resized();
+        root.show-selection();
+    }
+
+    Timer {
+        // Long enough to stay away from other keys with Control.
+        interval: 200ms;
+        running: Clips.control-held && !Clips.numbered;
+        triggered => { Clips.numbered = true; }
+    }
+
+    // Does the commands that belong to the window, by their id. False leaves one to the app.
+    public function run(command: string) -> bool {
+        if Clips.question || (root.held-down && command == "preview") {
+            return true;
+        }
+        if Clips.handle(command) {
+            return true;
+        }
+        if command == "places" || command == "actions" {
+            Clips.go-to(command == "places" ? KeysGoTo.places : KeysGoTo.actions);
+            return true;
+        }
+        if command == "up" {
+            return root.move(-1, false);
+        }
+        if command == "down" {
+            return root.move(1, false);
+        }
+        if command == "extend-up" {
+            return root.move(-1, true);
+        }
+        if command == "extend-down" {
+            return root.move(1, true);
+        }
+        if command == "page-up" {
+            return root.move(-Clips.page, false);
+        }
+        if command == "page-down" {
+            return root.move(Clips.page, false);
+        }
+        if command == "first" {
+            return root.move(-root.rows.length, false);
+        }
+        if command == "last" {
+            return root.move(root.rows.length, false);
+        }
+        if command == "scroll-up" {
+            Clips.scroll-by(0, -2);
+            return true;
+        }
+        if command == "scroll-down" {
+            Clips.scroll-by(0, 2);
+            return true;
+        }
+        if command == "scroll-page-up" {
+            Clips.scroll-by(-1, 0);
+            return true;
+        }
+        if command == "scroll-page-down" {
+            Clips.scroll-by(1, 0);
+            return true;
+        }
+        // Holding a key repeats the commands above and no others.
+        if root.held-down {
+            return true;
+        }
+        if command == "paste" || command == "paste-plain" {
+            if root.has-selection {
+                Clips.chosen(root.selected, command == "paste-plain");
+            }
+            return true;
+        }
+        let number = root.number-in(command);
+        if number > 0 {
+            let index = Clips.first-row + number - 1;
+            if index <= Clips.last-row && index < root.rows.length {
+                Clips.pick(index, { shift: false });
+                Clips.chosen(index, false);
+            }
+            return true;
+        }
+        if command == "delete" {
+            if root.has-selection {
+                Clips.follow = true;
+                Clips.removed(root.selected);
+                // Often neither the rows nor the number of the selected one have changed.
+                root.show-selection();
+            }
+            return true;
+        }
+        if command == "clear" {
+            if Clips.picked.length > 1 {
+                Clips.pick(root.selected, { shift: false });
+            } else if !root.query.is-empty {
+                input.focus();
+                Clips.empty-search();
+            } else if Theme.look == LookName.inset && Clips.place != "all" {
+                // It says so beside the name of the place.
+                Clips.open("all");
+            } else {
+                root.dismissed();
+            }
+            return true;
+        }
+        return false;
+    }
+
+    // Before a change of screens. A field hands over what was typed once the focus is gone.
+    public function focus-search() {
+        input.focus();
+    }
+
+    public function write-query(text: string) {
+        root.query = text;
+        input.select-all();
+        let end = input.cursor-position-byte-offset;
+        input.set-selection-offsets(end, end);
+    }
+
+    // Text that nothing else on the screen had a use for.
+    public function type-in-search(text: string) {
+        input.focus();
+        root.write-query(root.query + text);
+        root.edited();
+    }
+
+    function edited() {
+        // Whoever goes on searching wants no name and no answer any more.
+        if Frame.shown == Screen.groups && Groups.step != GroupStep.pick {
+            Groups.left();
+        }
+        Clips.follow = true;
+        if root.query.is-empty {
+            Clips.drop-status();
+        } else if !Clips.typing {
+            Clips.kept-news = root.news;
+            Clips.typing = true;
+        }
+        Clips.search(root.query);
+    }
+
+    pure function number-in(command: string) -> int {
+        return command == "paste-row:1" ? 1 : command == "paste-row:2" ? 2 : command == "paste-row:3" ? 3 : command == "paste-row:4" ? 4 : command == "paste-row:5" ? 5 : command == "paste-row:6" ? 6 : command == "paste-row:7" ? 7 : command == "paste-row:8" ? 8 : command == "paste-row:9" ? 9 : 0;
+    }
+
+    function show-selection() {
+        if Clips.follow {
+            Clips.reveals += 1;
+        }
+    }
+
+    function move(by: int, extend: bool) -> bool {
+        Clips.drop-status();
+        if root.rows.length > 0 {
+            let to = (root.selected + (Clips.newest-at-bottom ? -by : by)).clamp(0, root.rows.length - 1);
+            Clips.follow = true;
+            // A new selection shows itself.
+            if to == root.selected {
+                root.show-selection();
+            }
+            root.selected = to;
+            Clips.moved(root.selected, { shift: extend });
+        }
+        return true;
+    }
+
+    function text-follows-cursor() -> bool {
+        let cursor = input.cursor-position-byte-offset;
+        input.select-all();
+        let end = input.cursor-position-byte-offset;
+        input.set-selection-offsets(cursor, cursor);
+        return cursor < end;
+    }
+
+    function handle(event: KeyEvent) -> EventResult {
+        // Until a question is answered, the app looks at every key and nothing else gets one.
+        if Clips.question && root.on-clips {
+            root.take(event);
+            return accept;
+        }
+        // An input method still needs the keys while it composes a word.
+        if !input.preedit-text.is-empty {
+            return reject;
+        }
+        if Frame.shown == Screen.text && TextTools.key(event) {
+            return accept;
+        }
+        if event.text == Key.Control || event.text == Key.ControlR {
+            if !event.repeat {
+                Clips.numbered = false;
+                Clips.asked += 1;
+                Clips.control-held = !event.modifiers.alt && !event.modifiers.meta;
+            }
+        } else if event.text != Key.Shift && event.text != Key.ShiftR {
+            // Control is held for something else. Some keyboards need Shift for a digit.
+            Clips.control-held = false;
+            Clips.picking = false;
+        }
+        let alone = !event.modifiers.control && !event.modifiers.alt && !event.modifiers.shift && !event.modifiers.meta;
+        if event.text == Key.Delete && alone && (input.has-selection || root.text-follows-cursor()) {
+            return reject;
+        }
+        // As everywhere, it takes back the typing first. In an empty field it brings back clips.
+        if event.text.to-lowercase() == "z" && event.modifiers.control && !event.modifiers.alt && !event.modifiers.shift && !event.modifiers.meta && !root.query.is-empty {
+            return reject;
+        }
+        let done = root.take(event);
+        // Only macOS types other characters with this key. AltGr is not reported as Alt.
+        let types-nothing = event.modifiers.alt && !event.modifiers.control && Platform.os != OperatingSystemType.macos;
+        return done || types-nothing ? accept : reject;
+    }
+
+    function take(event: KeyEvent) -> bool {
+        root.held-down = event.repeat;
+        let done = root.key(event.text, event.modifiers, event.repeat);
+        root.held-down = false;
+        return done;
+    }
+
+    function let-go(event: KeyEvent) -> EventResult {
+        if !event.modifiers.control {
+            Clips.control-held = false;
+            Clips.picking = false;
+        }
+        return reject;
+    }
+
+    if Frame.shown == Screen.start: StartScreen {}
+    Descriptions {
+        visible: Frame.shown != Screen.start;
+        // The list of clips closes at once.
+        takes-escape: Frame.shown != Screen.clips;
+        // What nothing on a screen has taken. The search field and the button ask for themselves.
+        key-pressed(event) => { return !root.focused && root.take(event) ? accept : reject; }
+
+        Rectangle {
+            // Behind the look, so that any place in it that does nothing else moves the window.
+            WindowMoveArea { enabled: root.on-clips; }
+
+            if !Clips.away: Rectangle {
+                visible: root.on-clips;
+
+                if Theme.look == LookName.sheet: SheetPage { }
+                if Theme.look == LookName.menu: MenuPage { }
+                if Theme.look == LookName.workbench: WorkbenchPage { }
+                if Theme.look == LookName.glide: GlidePage { }
+                if Theme.look == LookName.still: StillPage { }
+                if Theme.look == LookName.inset: InsetPage { }
+            }
+
+            search-bar := Rectangle {
+                height: root.on-clips ? Clips.search-height : 48px;
+                y: root.on-clips && Clips.search-bottom ? parent.height - self.height : 0px;
+
+                property <length> left: root.on-clips ? Clips.search-left : Theme.edge;
+                property <length> right: root.on-clips ? self.width - Clips.search-right : corner.x - 4px - Theme.gap;
+                property <length> letters: !root.on-clips ? 15px : Theme.look == LookName.glide ? 21px * Theme.scale : Theme.look == LookName.still ? 15px * Theme.scale : Theme.look == LookName.workbench ? Theme.body + 1px : Theme.body;
+
+                WindowMoveArea { enabled: !root.on-clips; }
+
+                Magnifier {
+                    x: parent.left - 10px - self.width;
+                    visible: root.searched && !root.on-clips;
+                }
+
+                hint := QuietLabel {
+                    // Keeps the cursor off its first letter.
+                    x: parent.left + (root.on-clips ? 5px : 0px);
+                    width: max(0px, parent.right - self.x);
+                    text: !Frame.hint.is-empty ? Frame.hint : Theme.look != LookName.still || !root.on-clips ? @tr("Search")
+                        : Clips.place == "kept" ? @tr("Search kept clips") : Clips.total.is-empty || Clips.total == "0" ? @tr("Search") : @tr("Search {} clips", Clips.total);
+                    font-size: parent.letters;
+                    // Inset has a shorter one for a narrow strip.
+                    visible: root.searched && root.query.is-empty && input.preedit-text.is-empty && !(root.on-clips && Theme.look == LookName.inset);
+                    accessible-role: none;
+                }
+
+                // It stays where a screen has a title, since it has to hold the focus during a change.
+                // Without this around it no field would hear that the focus is gone.
+                Described {
+                    x: search-bar.left - (!root.on-clips && hint.visible ? 4px : 0px);
+                    width: max(0px, search-bar.right - self.x);
+                    describes-itself: true;
+                    focused: input.has-focus;
+
+                    input := TextInput {
+                        text <=> root.query;
+                        color: Theme.text;
+                        font-size: search-bar.letters;
+                        property <bool> asked: root.on-clips && Clips.question;
+                        read-only: !root.searched || self.asked;
+                        // Also gone while the arrow keys move somewhere else.
+                        text-cursor-width: !root.searched || self.asked || (root.on-clips && Clips.keys-go-to != KeysGoTo.clips) ? 0px : 2px;
+                        selection-background-color: Theme.accent;
+                        selection-foreground-color: Theme.on-accent;
+                        vertical-alignment: center;
+                        accessible-label: !root.searched ? Frame.title : Frame.hint.is-empty ? @tr("Search clips") : Frame.hint;
+                        edited => { root.edited(); }
+                        key-pressed(event) => { return root.handle(event); }
+                        key-released(event) => { return root.let-go(event); }
+                    }
+                }
+
+                if Frame.shown == Screen.groups && Groups.step != GroupStep.pick: TouchArea {
+                    x: Theme.edge;
+                    width: search-bar.right - self.x;
+                    mouse-cursor: text;
+                    clicked => { Groups.left(); }
+                }
+
+                if !root.searched: WindowMoveArea { }
+
+                if !root.searched: title := Label {
+                    x: Theme.edge;
+                    width: search-bar.right - self.x;
+                    text: Frame.title;
+                    font-size: 15px;
+                    accessible-live-region: polite;
+                }
+
+                corner := Described {
+                    visible: !root.on-clips;
+                    x: parent.width - 2 * Theme.gap - teeth.width - teeth.x;
+                    width: 32px;
+                    height: 32px;
+                    help: {
+                        label: root.settings.label,
+                        description: root.settings.description + (root.settings.key.is-empty ? "" : " " + root.settings.key),
+                    };
+                    focused: gear.has-focus;
+                    clicked => { Clips.command("settings"); }
+
+                    gear := FocusScope {
+                        focus-on-click: false;
+                        accessible-role: button;
+                        accessible-label: root.settings.label;
+                        accessible-description: corner.help.description;
+                        accessible-action-default => { Clips.command("settings"); }
+                        key-pressed(event) => {
+                            let held = event.modifiers;
+                            let alone = !held.control && !held.alt && !held.shift && !held.meta;
+                            if alone && (event.text == Key.Return || event.text == Key.Space) {
+                                if !event.repeat {
+                                    Clips.command("settings");
+                                }
+                                return accept;
+                            }
+                            return root.handle(event);
+                        }
+                        key-released(event) => { return root.let-go(event); }
+
+                        teeth := Gear {
+                            x: floor((parent.width - self.width) / 2 / 1phx) * 1phx;
+                            y: self.x;
+                            ink: corner.pointed ? Theme.text : Theme.quiet;
+                        }
+
+                        if gear.has-focus: ring := Rectangle {
+                            border-radius: Theme.radius;
+                            border-width: 2px;
+                            border-color: Theme.focus;
+                        }
+                    }
+                }
+            }
+
+            if !root.on-clips: VerticalLayout {
+                y: search-bar.height;
+                height: parent.height - search-bar.height;
+                width: parent.width;
+                Rectangle {
+                    height: 1px;
+                    background: Theme.line;
+                }
+
+                Rectangle {
+                    vertical-stretch: 1;
+
+                    if Frame.shown != Screen.clips: Calm {
+                        page: Frame.turn;
+
+                        if Frame.shown == Screen.commands: CommandsScreen {
+                            property <int> asks: Frame.asks;
+                            init => { self.open(); }
+                            changed asks => { self.open(); }
+                        }
+                        if Frame.shown == Screen.groups: GroupsScreen {
+                            property <int> asks: Frame.asks;
+                            search => { root.focus-search(); }
+                            init => { self.open(); }
+                            changed asks => { self.open(); }
+                        }
+                        if Frame.shown == Screen.text: TextScreen {
+                            property <int> asks: Frame.asks;
+                            active: input.has-focus;
+                            finished => { root.focus-search(); }
+                            init => { self.open(); }
+                            changed asks => { self.open(); }
+                        }
+                        if Frame.shown == Screen.settings: SettingsScreen {
+                            property <int> asks: Frame.asks;
+
+                            function go() {
+                                self.open();
+                                if !Frame.at.is-empty {
+                                    self.open-at(Frame.section, Frame.at);
+                                }
+                            }
+
+                            init => { self.go(); }
+                            changed asks => { self.go(); }
+                        }
+                        if Frame.shown == Screen.rules: RulesScreen {
+                            property <int> asks: Frame.asks;
+                            init => { self.open(); }
+                            changed asks => { self.open(); }
+                        }
+                        if Frame.shown == Screen.look: LookScreen { init => { self.open(); } }
+                        if Frame.shown == Screen.keys: KeysScreen {
+                            property <int> asks: Frame.asks;
+                            init => { self.open(); }
+                            changed asks => { self.open(); }
+                        }
+                        if Frame.shown == Screen.scripts: ScriptsScreen {
+                            property <int> asks: Frame.asks;
+                            init => { self.open(); }
+                            changed asks => { self.open(); }
+                        }
+                        if Frame.shown == Screen.editor: EditorScreen {
+                            property <int> asks: Frame.asks;
+
+                            function go() {
+                                self.open();
+                                if Frame.at == "find" {
+                                    self.find();
+                                }
+                            }
+
+                            init => { self.go(); }
+                            changed asks => { self.go(); }
+                        }
+                        if Frame.shown == Screen.compare: CompareScreen {
+                            property <int> asks: Frame.asks;
+                            init => { self.open(); }
+                            changed asks => { self.open(); }
+                        }
+                        if Frame.shown == Screen.qr: QrScreen {
+                            property <int> asks: Frame.asks;
+                            init => { self.open(); }
+                            changed asks => { self.open(); }
+                        }
+                        if Frame.shown == Screen.status: StatusScreen {
+                            property <int> asks: Frame.asks;
+                            init => { self.open(); }
+                            changed asks => { self.open(); }
+                        }
+                        if Frame.shown == Screen.sync: SyncScreen {
+                            property <int> asks: Frame.asks;
+                            init => { self.open(); }
+                            changed asks => { self.open(); }
+                        }
+                        if Frame.shown == Screen.transfer: TransferScreen {
+                            property <int> asks: Frame.asks;
+                            init => { self.open(); }
+                            changed asks => { self.open(); }
+                        }
+                        if Frame.shown == Screen.unlock: UnlockScreen {
+                            property <int> asks: Frame.asks;
+                            init => { self.open(); }
+                            changed asks => { self.open(); }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    height: 1px;
+                    background: Theme.line;
+                }
+
+                footer := Rectangle {
+                    min-height: 32px;
+                    vertical-stretch: 0;
+
+                    // Without room for all of them this one stays, and it stays beside a notice.
+                    property <KeyHint> back: root.keys[root.keys.length - 1];
+
+                    WindowMoveArea { }
+
+                    HorizontalLayout {
+                        padding-left: Theme.edge;
+                        padding-right: 2 * Theme.gap;
+
+                        if !root.notice.is-empty: HorizontalLayout {
+                            padding-right: 2 * Theme.gap;
+                            horizontal-stretch: 1;
+
+                            Label {
+                                text: root.notice;
+                                font-size: Theme.small;
+                                wrap: word-wrap;
+                                accessible-live-region: polite;
+                                // As in `FoundLabel`.
+                                changed accessible-label => { }
+                            }
+                        }
+
+                        if root.notice.is-empty: room := Rectangle {
+                            horizontal-stretch: 0;
+                            min-width: 0px;
+                            preferred-width: hints.preferred-width;
+
+                            hints := HorizontalLayout {
+                                x: 0;
+                                width: self.preferred-width;
+                                spacing: 2 * Theme.gap;
+
+                                for shown in root.keys: HorizontalLayout {
+                                    visible: self.x + self.width + (footer.back.id == "clear" ? 2 * Theme.gap : 0px) <= room.width;
+
+                                    if shown.id != "clear": KeyHelp {
+                                        hint: shown;
+                                    }
+                                }
+                            }
+                        }
+
+                        if footer.back.id == "clear": KeyButton {
+                            hint: footer.back;
+                        }
+
+                        if root.notice.is-empty: Rectangle { }
+                    }
+                }
+            }
+        }
+    }
+
+    // The focus is never in the list, so nothing else would tell a screen reader which clip is
+    // selected. With `visible: false` it would not be told either.
+    spoken := Rectangle {
+        x: 0;
+        y: 0;
+        width: 1px;
+        height: 1px;
+        accessible-role: text;
+        // A hidden window has no focus. It would report every row that the app clears. The screens speak
+        // for themselves.
+        accessible-label: !root.focused || !root.on-clips ? "" : Clips.typing && root.rows.length > 0 ? Clips.kept-news : root.news;
+        accessible-live-region: polite;
+    }
+
+    // With no frame, this is all that separates the window from a white page behind it.
+    Rectangle {
+        border-width: 1px;
+        border-color: Theme.mark;
+    }
+}

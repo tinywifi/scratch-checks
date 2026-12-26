@@ -1,0 +1,502 @@
+import { Theme } from "theme.slint";
+import { Describe, Help } from "describe.slint";
+import { Button, Calm, Dot, Keys, Label, QuietLabel } from "parts.slint";
+import { Fade, ScrollMark } from "list.slint";
+
+// Something that does not work, or something that a person chose and that has consequences.
+export struct StatusPoint {
+    // What the app calls it. No two have the same.
+    id: string,
+    // False for a choice, which is said as such and counts as no fault.
+    fault: bool,
+    sentence: string,
+    // What to do. Empty if there is nothing.
+    todo: string,
+    // What the system said about it. It can name folders, and stays out of the copied facts.
+    reason: string,
+    // What Hoardling can do about it itself. No label: no button.
+    act: Help,
+    // The button is filled. Only for the first fault that Hoardling can do something about.
+    main: bool,
+    // A second way, such as to record in spite of a rule that cannot be read.
+    other: Help,
+}
+
+export struct StatusFact {
+    id: string,
+    name: string,
+    value: string,
+    // No label: no button.
+    act: Help,
+}
+
+// Not `Status`, which is the name of the logic behind it.
+export global Condition {
+    // The name of the screen, for screen readers.
+    in property <string> title;
+    // The answer in one line.
+    in property <string> headline;
+    // Said before a fault by a screen reader, which cannot see the dot.
+    in property <string> needs-attention;
+    // The heaviest first, faults before choices. Change the rows of both in place, or every filling
+    // would count as a change and begin the pause again.
+    in property <[StatusPoint]> points;
+    in property <[StatusFact]> facts;
+    // What to send with a report.
+    in property <string> report;
+    // No label: no button. There is none without a file.
+    in property <Help> log-help;
+    // Where the data folder is, for a copy that cannot open it. Otherwise empty.
+    in property <string> place;
+    in property <Help> copy-help;
+
+    callback act(id: string);
+    callback act-other(id: string);
+    callback act-on-fact(id: string);
+    callback open-log();
+    callback copy-facts();
+    // The focus is on another button now, or on none.
+    callback moved();
+}
+
+// Which button has the focus. One that is gone cannot say so, and without a focus no key would work,
+// not even Esc.
+global Holder {
+    in-out property <string> name;
+    // Goes up when buttons came or went.
+    in-out property <int> changes;
+    // Goes up to ask the button in focus if it is still there.
+    in-out property <int> asked;
+    in-out property <int> answered;
+    // Goes up whenever a button came, went or means something else.
+    in-out property <int> stirs;
+
+    public function look() {
+        self.stirs += 1;
+        if self.name != "" {
+            self.changes += 1;
+        }
+    }
+}
+
+component Step inherits Button {
+    // Stays the same while the button means the same.
+    in property <string> name;
+    // What the button is about, for whoever hears only the button.
+    in property <string> about;
+    callback took-focus();
+
+    property <int> asked: Holder.asked;
+    property <int> moves: Describe.moves;
+    // Also while the window is in the background, where nothing looks focused.
+    property <bool> holds;
+
+    accessible-description: root.about + (root.about.is-empty || root.spoken.is-empty ? "" : " ") + root.spoken;
+
+    init => { Holder.look(); }
+    changed focused => {
+        if root.focused {
+            Holder.name = root.name;
+            root.holds = true;
+            root.took-focus();
+        }
+    }
+    // Something else in the window took the focus.
+    changed moves => {
+        if !root.focused {
+            root.holds = false;
+            if Holder.name == root.name {
+                Holder.name = "";
+            }
+        }
+    }
+    // The next Enter was meant for what the button did before.
+    changed name => { Holder.look(); }
+    changed about => { Holder.look(); }
+    changed asked => {
+        if Holder.name == root.name {
+            Holder.answered = root.asked;
+            // Made anew in the meantime.
+            if !root.holds {
+                root.focus();
+            }
+        }
+    }
+}
+
+component Point inherits Rectangle {
+    in property <StatusPoint> point;
+    callback reveal(y: length, height: length);
+
+    property <bool> has-act: !root.point.act.label.is-empty;
+    property <bool> has-other: !root.point.other.label.is-empty;
+    property <bool> has-steps: root.has-act || root.has-other;
+    // The buttons stand beside the text, or below it where they would leave it too little room.
+    property <bool> beside: root.has-steps && steps.preferred-width + 3 * Theme.gap <= root.width / 2;
+    property <length> under-words: words.y + words.preferred-height;
+    property <length> all: !root.has-steps ? root.under-words
+        : root.beside ? max(root.under-words, steps.preferred-height)
+        : root.under-words + Theme.gap + steps.preferred-height;
+
+    // The width decides on the layout, so the layout must not ask for a width.
+    min-width: 0;
+    preferred-width: 0;
+    horizontal-stretch: 1;
+    min-height: root.all;
+    preferred-height: root.all;
+    vertical-stretch: 0;
+
+    changed has-act => { Holder.look(); }
+    changed has-other => { Holder.look(); }
+
+    // The button and, as far as there is room, what it is about.
+    function show(step-y: length, step-height: length) {
+        let down = step-y - root.absolute-position.y;
+        root.reveal(root.absolute-position.y, root.height);
+        root.reveal(root.absolute-position.y + down, step-height);
+    }
+
+    if root.point.fault: Dot {
+        // In the margin, level with the first line.
+        x: -12px;
+        y: words.y + 4px;
+        height: self.width;
+    }
+
+    words := VerticalLayout {
+        x: 0;
+        // Level with the word on a button, also where there is none, or the lines would stand unevenly.
+        y: 5px;
+        width: root.beside ? root.width - steps.preferred-width - 3 * Theme.gap : root.width;
+        height: self.preferred-height;
+        spacing: 2px;
+
+        Label {
+            text: root.point.sentence;
+            wrap: word-wrap;
+            accessible-label: (root.point.fault ? Condition.needs-attention + ": " : "") + root.point.sentence;
+        }
+
+        if !root.point.todo.is-empty: QuietLabel {
+            text: root.point.todo;
+            wrap: word-wrap;
+        }
+
+        if !root.point.reason.is-empty: QuietLabel {
+            text: root.point.reason;
+            wrap: word-wrap;
+        }
+    }
+
+    // One below the other, so that the way with a price is neither the first nor in the way.
+    steps := VerticalLayout {
+        x: root.width - self.width;
+        y: root.beside ? 0 : root.under-words + Theme.gap;
+        width: min(self.preferred-width, root.width);
+        height: self.preferred-height;
+        spacing: 4px;
+
+        if root.has-act: HorizontalLayout {
+            alignment: end;
+
+            Step {
+                name: root.point.id + "/act";
+                about: root.point.sentence;
+                help: root.point.act;
+                primary: root.point.main;
+                chosen => { Condition.act(root.point.id); }
+                took-focus => { root.show(self.absolute-position.y, self.height); }
+            }
+        }
+
+        if root.has-other: HorizontalLayout {
+            alignment: end;
+
+            Step {
+                name: root.point.id + "/other";
+                about: root.point.sentence;
+                help: root.point.other;
+                chosen => { Condition.act-other(root.point.id); }
+                took-focus => { root.show(self.absolute-position.y, self.height); }
+            }
+        }
+    }
+}
+
+component Fact inherits HorizontalLayout {
+    in property <StatusFact> fact;
+    in property <length> column;
+    callback reveal(y: length, height: length);
+
+    property <bool> has-act: !root.fact.act.label.is-empty;
+
+    spacing: 2 * Theme.gap;
+
+    changed has-act => { Holder.look(); }
+
+    VerticalLayout {
+        alignment: center;
+
+        Label {
+            accessible-role: none;
+            width: root.column;
+            text: root.fact.name;
+            color: Theme.quiet;
+            wrap: word-wrap;
+        }
+    }
+
+    HorizontalLayout {
+        horizontal-stretch: 1;
+        alignment: start;
+        spacing: 2 * Theme.gap;
+
+        VerticalLayout {
+            alignment: center;
+
+            Label {
+                text: root.fact.value;
+                wrap: word-wrap;
+                accessible-label: root.fact.name + ": " + root.fact.value;
+            }
+        }
+
+        if root.has-act: Step {
+            // The value beside it breaks instead.
+            min-width: self.preferred-width;
+            name: root.fact.id + "/fact";
+            about: root.fact.name + ": " + root.fact.value;
+            help: root.fact.act;
+            chosen => { Condition.act-on-fact(root.fact.id); }
+            took-focus => { root.reveal(self.absolute-position.y, self.height); }
+        }
+    }
+}
+
+// Says if everything works and, if not, what to do about it.
+export component StatusScreen inherits Rectangle {
+    // Where the text begins: where that of a clip does, or earlier in a narrow window.
+    property <length> edge: root.width < 560px ? 2 * Theme.gap : Theme.edge;
+    property <int> count: Condition.points.length;
+    property <int> fact-count: Condition.facts.length;
+    property <bool> has-log: !Condition.log-help.label.is-empty;
+    property <int> changes: Holder.changes;
+    property <int> stirs: Holder.stirs;
+    property <int> moves: Describe.moves;
+    property <length> tall: body.preferred-height;
+
+    // For the frame, whenever the screen is opened. No button has the focus then, so that an Enter
+    // that was still meant for the list of commands presses none.
+    public function open() {
+        calm.restart();
+        view.content-y = 0;
+        root.focus-page();
+    }
+
+    function focus-page() {
+        Describe.forget();
+        Holder.name = "";
+        page.focus();
+    }
+
+    function scroll-to(y: length) {
+        view.content-y = -y.clamp(0, max(0, view.content-height - view.height));
+    }
+
+    // Clear of the shade at the lower edge, too.
+    function reveal(y: length, height: length) {
+        let top = y - root.absolute-position.y - Theme.gap;
+        let under = top + height + 3 * Theme.gap - root.height;
+        if top < 0 {
+            root.scroll-to(top - view.content-y);
+        } else if under > 0 {
+            root.scroll-to(min(under, top) - view.content-y);
+        }
+    }
+
+    forward-focus: page;
+
+    changed count => { Holder.look(); }
+    changed fact-count => { Holder.look(); }
+    changed has-log => { Holder.look(); }
+    changed changes => { ask.running = true; }
+    changed stirs => { calm.restart(); }
+    changed moves => { Condition.moved(); }
+    // A sentence with more or fewer lines moves what is below it.
+    changed tall => { calm.restart(); }
+
+    // The buttons are made anew when the window is drawn, so this waits for that.
+    ask := Timer {
+        interval: 30ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            Holder.asked += 1;
+            listen.running = true;
+        }
+    }
+
+    listen := Timer {
+        interval: 1ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            if Holder.answered != Holder.asked && Holder.name != "" {
+                root.focus-page();
+                Condition.moved();
+            }
+        }
+    }
+
+    // A second click or Enter was meant for what stood there before the page changed.
+    calm := Calm {
+        page := FocusScope {
+            focus-on-click: false;
+            focus-on-tab-navigation: false;
+            accessible-role: groupbox;
+            accessible-label: Condition.title;
+            accessible-description: Condition.headline;
+
+            key-pressed(event) => {
+                if !Keys.alone(event) || view.content-height <= view.height {
+                    return reject;
+                }
+                let at = -view.content-y;
+                if event.text == Key.UpArrow {
+                    root.scroll-to(at - Theme.row);
+                } else if event.text == Key.DownArrow {
+                    root.scroll-to(at + Theme.row);
+                } else if event.text == Key.PageUp {
+                    root.scroll-to(at - view.height + Theme.row);
+                } else if event.text == Key.PageDown {
+                    root.scroll-to(at + view.height - Theme.row);
+                } else if event.text == Key.Home {
+                    root.scroll-to(0);
+                } else if event.text == Key.End {
+                    root.scroll-to(view.content-height);
+                } else {
+                    return reject;
+                }
+                Describe.close();
+                return accept;
+            }
+
+            view := Flickable {
+                // Placed by hand, or the page would ask for as much width as its texts have.
+                x: 0;
+                y: 0;
+                width: page.width;
+                height: page.height;
+                mouse-drag-pan-enabled: false;
+                content-width: self.width;
+                content-height: max(self.height, body.preferred-height);
+
+                body := VerticalLayout {
+                    x: 0;
+                    width: view.width;
+                    alignment: start;
+                    padding-left: root.edge;
+                    padding-right: Theme.rail;
+                    padding-top: 12px;
+                    padding-bottom: 2 * Theme.gap;
+                    spacing: 3 * Theme.gap;
+
+                    Label {
+                        text: Condition.headline;
+                        wrap: word-wrap;
+                        accessible-live-region: polite;
+                    }
+
+                    if root.count > 0: VerticalLayout {
+                        spacing: 12px;
+
+                        for point in Condition.points: Point {
+                            point: point;
+                            reveal(y, height) => { root.reveal(y, height); }
+                        }
+                    }
+
+                    if root.fact-count > 0: Rectangle {
+                        // As with the points, the layout must not ask for a width.
+                        min-width: 0;
+                        preferred-width: 0;
+                        horizontal-stretch: 1;
+                        min-height: rows.preferred-height;
+                        preferred-height: rows.preferred-height;
+                        vertical-stretch: 0;
+
+                        // Only to know how wide the names are.
+                        names := VerticalLayout {
+                            x: 0;
+                            visible: false;
+
+                            for fact in Condition.facts: Label {
+                                accessible-role: none;
+                                text: fact.name;
+                            }
+                        }
+
+                        rows := VerticalLayout {
+                            x: 0;
+                            width: parent.width;
+                            spacing: 6px;
+
+                            for fact in Condition.facts: Fact {
+                                fact: fact;
+                                column: min(names.preferred-width, rows.width / 3);
+                                reveal(y, height) => { root.reveal(y, height); }
+                            }
+                        }
+                    }
+
+                    VerticalLayout {
+                        spacing: Theme.gap;
+
+                        QuietLabel {
+                            text: Condition.report;
+                            wrap: word-wrap;
+                        }
+
+                        if !Condition.place.is-empty: QuietLabel {
+                            text: Condition.place;
+                            wrap: char-wrap;
+                        }
+
+                        HorizontalLayout {
+                            alignment: start;
+                            spacing: Theme.gap;
+
+                            if root.has-log: Step {
+                                name: "log";
+                                help: Condition.log-help;
+                                chosen => { Condition.open-log(); }
+                                took-focus => { root.reveal(self.absolute-position.y, self.height); }
+                            }
+
+                            Step {
+                                name: "copy";
+                                help: Condition.copy-help;
+                                chosen => { Condition.copy-facts(); }
+                                took-focus => { root.reveal(self.absolute-position.y, self.height); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Fade {
+        content: view.content-height;
+        offset: view.content-y;
+        spare: 2 * Theme.gap;
+    }
+
+    ScrollMark {
+        view: view.height;
+        content: view.content-height;
+        offset <=> view.content-y;
+        spare: 2 * Theme.gap;
+        inset: 3px;
+    }
+}

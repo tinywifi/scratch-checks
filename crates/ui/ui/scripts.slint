@@ -1,0 +1,652 @@
+import { Theme } from "theme.slint";
+import { Describe, Described, Help } from "describe.slint";
+import { Button, Calm, Dot, Keys, Label, Notice, QuietLabel, Switch, Word } from "parts.slint";
+import { ChangeRow, Changes } from "changes.slint";
+import { Fade, ListView, ScrollMark } from "list.slint";
+
+export struct ScriptRow {
+    // The label is the name of the script, the description says when it runs.
+    help: Help,
+    used: string,
+    // A word if it cannot run, empty otherwise.
+    state: string,
+    // How the last run of it ended. Empty if there was none.
+    result: string,
+    // Why it cannot run, or what went wrong, with the line.
+    problem: string,
+    // It can be run on the selected clip.
+    can-run: bool,
+    // Its own switch.
+    on: bool,
+    // It cannot run, or its last run failed.
+    wrong: bool,
+}
+
+// One thing a script would change.
+export struct ScriptChange {
+    what: string,
+    before: string,
+    after: string,
+}
+
+export struct ScriptWords {
+    list: string,
+    empty: string,
+    off: string,
+    run: string,
+    edit: string,
+    now: string,
+    after: string,
+    // At the end of the notice, if it names a setting.
+    change: string,
+    // What a screen reader hears of a script that is switched off.
+    switched-off: string,
+}
+
+export global ScriptList {
+    in property <[ScriptRow]> rows;
+    in property <ScriptWords> words;
+    in-out property <int> current;
+    // The marked row is another one, or says something else.
+    callback marked-changed();
+    in property <bool> off;
+    in property <Help> switch-help;
+    in property <Help> folder-help;
+    in property <Help> example-help;
+    // Something that limits all scripts, such as running as administrator.
+    in property <string> notice;
+    // The notice names a setting that can be opened.
+    in property <bool> notice-opens;
+    // What the last thing asked for here ended in.
+    in property <string> message;
+    // A run that waits for a yes. Nothing is shown while the heading is empty.
+    in property <string> preview;
+    // Title and group.
+    in property <[ScriptChange]> changes;
+    // The text, with what differs. Empty if the text stays.
+    in property <[ChangeRow]> lines;
+    in property <[int]> line-changes;
+    in property <Help> lines-help;
+    // What is lost. It stands above everything else, so that it is seen without scrolling.
+    in property <[string]> lost;
+    // Which clip is asked about.
+    in property <string> asked;
+    // What the lines do not show, a sentence each.
+    in property <[string]> says;
+    // No line shows what changes, or all that was in the clip goes, so the answer is not filled.
+    in property <bool> unseen;
+    // Names the selected clip, or says that there is none.
+    in property <string> selected;
+    // The answer "apply" would drop the clip.
+    in property <bool> drops;
+    in property <Help> apply-help;
+    in property <Help> discard-help;
+
+    callback run(name: string);
+    callback edit(name: string);
+    callback open-folder();
+    callback add-example();
+    callback turn-on();
+    callback switch(name: string, on: bool);
+    callback apply();
+    callback discard();
+    callback open-setting();
+
+    // For the footer.
+    out property <bool> previewing: !self.preview.is-empty;
+    out property <bool> can-edit: !self.previewing && self.rows.length > 0;
+    out property <bool> can-run: self.can-edit && self.rows[self.current].can-run;
+    out property <bool> can-switch: self.can-edit && !self.off;
+}
+
+component Toggle inherits TouchArea {
+    in property <string> label;
+    in property <bool> on;
+    in property <bool> locked;
+    in property <color> ground;
+    callback edited(on: bool);
+
+    property <color> ink: root.locked ? Theme.mark : root.on ? Theme.accent : Theme.quiet;
+
+    width: 30px;
+    accessible-role: switch;
+    accessible-label: root.label;
+    accessible-enabled: !root.locked;
+    accessible-checkable: true;
+    accessible-checked: root.on;
+    accessible-action-default => { root.turn(); }
+    clicked => { root.turn(); }
+
+    function turn() {
+        if !root.locked {
+            root.edited(!root.on);
+        }
+    }
+
+    // It stays legible on the marked row.
+    Rectangle {
+        width: 30px;
+        height: 18px;
+        border-radius: self.height / 2;
+        background: root.ground;
+
+        Rectangle {
+            width: 26px;
+            height: 14px;
+            border-radius: self.height / 2;
+            border-width: root.on && !root.locked && Theme.outline ? 2px : 1px;
+            border-color: root.on && !root.locked ? Theme.outline-ink : root.ink;
+            background: root.on ? root.ink : transparent;
+
+            Rectangle {
+                x: root.on ? parent.width - self.width - 3px : 3px;
+                width: 8px;
+                height: 8px;
+                border-radius: self.width / 2;
+                background: !root.on ? root.ink : root.locked ? Theme.surface : Theme.on-accent;
+            }
+        }
+    }
+}
+
+component Line inherits Described {
+    in property <ScriptRow> data;
+    in property <bool> current;
+    in property <bool> all-off;
+    callback switch(on: bool);
+    callback edit();
+    callback run();
+
+    property <color> ink: root.current ? Theme.on-accent : Theme.text;
+    property <color> faint: root.current ? Theme.on-accent : Theme.quiet;
+
+    names-itself: name.preferred-width <= name.width;
+    head: Theme.row;
+
+    accessible-role: list-item;
+    accessible-label: root.data.help.label + ", " + root.data.used + (root.data.on ? "" : ", " + ScriptList.words.switched-off) + (root.data.state.is-empty ? "" : ", " + root.data.state) + (root.data.result.is-empty ? "" : ", " + root.data.result);
+    accessible-description: root.spoken + (root.data.problem.is-empty ? "" : " " + root.data.problem);
+    accessible-item-selectable: true;
+    accessible-item-selected: root.current;
+
+    VerticalLayout {
+        padding-top: 1px;
+        padding-bottom: 1px;
+        padding-left: Theme.gap;
+        padding-right: Theme.rail;
+
+        Rectangle {
+            border-radius: Theme.radius;
+            background: root.current ? Theme.accent : root.pointed ? Theme.hover : transparent;
+            border-width: root.current ? Theme.accent-border : 0px;
+            border-color: Theme.outline-ink;
+
+            VerticalLayout {
+                HorizontalLayout {
+                    height: Theme.row - 2px;
+                    padding-left: Theme.edge - Theme.gap;
+                    padding-right: Theme.gap;
+                    spacing: Theme.gap;
+
+                    name := Label {
+                        accessible-role: none;
+                        horizontal-stretch: 0;
+                        min-width: 40px;
+                        text: root.data.help.label;
+                        color: root.ink;
+                    }
+                    // The name is cut before these words are.
+                    QuietLabel {
+                        accessible-role: none;
+                        horizontal-stretch: 1;
+                        min-width: self.preferred-width;
+                        text: root.data.used;
+                        color: root.faint;
+                    }
+
+                    if root.pointed && root.data.can-run: Word {
+                        min-width: self.preferred-width;
+                        text: ScriptList.words.run;
+                        marked: root.current;
+                        subject: root.data.help.label;
+                        chosen => { root.run(); }
+                    }
+                    if root.pointed: Word {
+                        min-width: self.preferred-width;
+                        text: ScriptList.words.edit;
+                        marked: root.current;
+                        subject: root.data.help.label;
+                        chosen => { root.edit(); }
+                    }
+
+                    if root.data.wrong: Dot {
+                        marked: root.current;
+                    }
+                    if !root.data.state.is-empty: QuietLabel {
+                        accessible-role: none;
+                        text: root.data.state;
+                        color: root.faint;
+                    }
+                    QuietLabel {
+                        accessible-role: none;
+                        horizontal-alignment: right;
+                        min-width: self.preferred-width;
+                        text: root.data.result;
+                        color: root.faint;
+                    }
+                    Toggle {
+                        label: root.data.help.label;
+                        on: root.data.on;
+                        locked: root.all-off;
+                        ground: root.current ? Theme.surface : transparent;
+                        edited(on) => { root.switch(on); }
+                    }
+                }
+
+                if !root.data.problem.is-empty: VerticalLayout {
+                    padding-left: Theme.edge - Theme.gap;
+                    padding-right: Theme.gap;
+                    padding-bottom: 6px;
+
+                    QuietLabel {
+                        accessible-role: none;
+                        text: root.data.problem;
+                        color: root.current ? Theme.on-accent : Theme.wrong;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+        }
+    }
+}
+
+component Sentence inherits Label {
+    wrap: word-wrap;
+}
+
+export component ScriptsScreen inherits Rectangle {
+    public function open() {
+        if root.previewing {
+            leave.focus();
+        } else if root.count > 0 {
+            scope.focus();
+        } else {
+            empty.focus-first();
+        }
+    }
+
+    property <bool> previewing: ScriptList.previewing;
+    property <int> count: ScriptList.rows.length;
+    property <ScriptRow> marked: ScriptList.rows[ScriptList.current];
+    changed marked => { ScriptList.marked-changed(); }
+
+    background: Theme.surface;
+
+    // The question takes the focus and gives it back.
+    changed previewing => {
+        Describe.forget();
+        head.content-y = 0;
+        later.running = true;
+    }
+    // What had the focus is gone once scripts are on.
+    property <bool> all-off: ScriptList.off;
+    changed all-off => { later.running = true; }
+    property <bool> had-none: true;
+    changed count => {
+        // A first script or the last one gone: what had the focus is no longer there.
+        if root.had-none != (root.count == 0) {
+            later.running = true;
+        }
+        root.had-none = root.count == 0;
+        ScriptList.current = max(min(ScriptList.current, root.count - 1), 0);
+    }
+    later := Timer {
+        interval: 1ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            root.open();
+        }
+    }
+
+    function go(to: int) {
+        if root.count > 0 {
+            ScriptList.current = to.clamp(0, root.count - 1);
+            // The rows beside it stay in view too, clear of the fade at the lower edge.
+            clips.ensure-row-visible(max(ScriptList.current - 1, 0), ScrollBehavior.instant);
+            clips.ensure-row-visible(min(ScriptList.current + 1, root.count - 1), ScrollBehavior.instant);
+        }
+    }
+
+    function page() -> int {
+        return max(1, floor(clips.height / Theme.row) - 1);
+    }
+
+    // The head of the question scrolls before the lines do. False if it is at that end.
+    function scroll-head(way: length) -> bool {
+        let lowest = min(0px, head.height - head.content-height);
+        let to = (head.content-y - way).clamp(lowest, 0px);
+        if abs((to - head.content-y) / 1px) < 1 {
+            return false;
+        }
+        head.content-y = to;
+        return true;
+    }
+
+    function handle(event: KeyEvent) -> EventResult {
+        let held = event.modifiers;
+        let only-shift = held.shift && !held.control && !held.alt && !held.meta;
+        if event.text == Key.Return && (Keys.alone(event) || only-shift) && root.count > 0 {
+            if !event.repeat {
+                if only-shift {
+                    ScriptList.edit(root.marked.help.label);
+                } else if root.marked.can-run {
+                    ScriptList.run(root.marked.help.label);
+                }
+            }
+        } else if Keys.alone(event) && event.text == " " && ScriptList.can-switch {
+            if !event.repeat {
+                ScriptList.switch(root.marked.help.label, !root.marked.on);
+            }
+        } else if Keys.alone(event) && event.text == Key.UpArrow {
+            root.go(ScriptList.current - 1);
+        } else if Keys.alone(event) && event.text == Key.DownArrow {
+            root.go(ScriptList.current + 1);
+        } else if Keys.alone(event) && event.text == Key.PageUp {
+            root.go(ScriptList.current - root.page());
+        } else if Keys.alone(event) && event.text == Key.PageDown {
+            root.go(ScriptList.current + root.page());
+        } else if Keys.alone(event) && event.text == Key.Home {
+            root.go(0);
+        } else if Keys.alone(event) && event.text == Key.End {
+            root.go(root.count - 1);
+        } else {
+            return reject;
+        }
+        Describe.close();
+        return accept;
+    }
+
+    // Nothing that has only just appeared is answered by a second press or click.
+    Calm {
+        // What has just appeared or moved: a question, the list after "Scripts", a first script.
+        page: ScriptList.preview + (ScriptList.off ? "1" : "0") + (root.count == 0 ? "1" : "0");
+
+        VerticalLayout {
+            visible: !root.previewing;
+            padding-top: Theme.gap;
+            padding-bottom: Theme.gap;
+            spacing: Theme.gap;
+
+            if ScriptList.off: VerticalLayout {
+                padding-left: Theme.edge - Theme.gap;
+                padding-right: Theme.rail;
+
+                VerticalLayout {
+                    padding-left: Theme.gap;
+
+                    Sentence { text: ScriptList.words.off; }
+                }
+                Switch {
+                    help: ScriptList.switch-help;
+                    on: false;
+                    edited => { ScriptList.turn-on(); }
+                }
+            }
+
+            if !ScriptList.selected.is-empty && root.count > 0: VerticalLayout {
+                padding-left: Theme.edge;
+                padding-right: Theme.rail;
+
+                QuietLabel { text: ScriptList.selected; }
+            }
+
+            if !ScriptList.notice.is-empty: VerticalLayout {
+                padding-left: Theme.gap;
+                padding-right: Theme.rail;
+
+                Notice {
+                    text: ScriptList.notice;
+                    word: ScriptList.notice-opens ? ScriptList.words.change : "";
+                    opened => { ScriptList.open-setting(); }
+                }
+            }
+
+            Rectangle {
+                vertical-stretch: 1;
+                visible: root.count > 0;
+                max-height: root.count > 0 ? 100000px : 0;
+
+                scope := FocusScope {
+                    enabled: root.count > 0 && !root.previewing;
+                    focus-on-click: false;
+                    key-pressed(event) => { return root.handle(event); }
+
+                    clips := ListView {
+                        accessible-role: list;
+                        accessible-label: ScriptList.words.list;
+                        accessible-item-count: root.count;
+
+                        for item[index] in ScriptList.rows: Line {
+                            width: clips.width;
+                            data: item;
+                            help: item.help;
+                            current: index == ScriptList.current;
+                            all-off: ScriptList.off;
+                            switch(on) => {
+                                scope.focus();
+                                ScriptList.current = index;
+                                ScriptList.switch(item.help.label, on);
+                            }
+                            focused: scope.has-focus && index == ScriptList.current;
+                            clicked => {
+                                scope.focus();
+                                ScriptList.current = index;
+                            }
+                            accessible-action-default => {
+                                scope.focus();
+                                ScriptList.current = index;
+                                if item.can-run {
+                                    ScriptList.run(item.help.label);
+                                }
+                            }
+                            run => {
+                                scope.focus();
+                                ScriptList.current = index;
+                                ScriptList.run(item.help.label);
+                            }
+                            edit => {
+                                scope.focus();
+                                ScriptList.current = index;
+                                ScriptList.edit(item.help.label);
+                            }
+                        }
+                    }
+
+                    Fade {
+                        content: clips.content-height;
+                        offset: clips.content-y;
+                    }
+
+                    ScrollMark {
+                        inset: 6px;
+                        view: clips.height;
+                        content: clips.content-height;
+                        offset <=> clips.content-y;
+                    }
+                }
+            }
+
+            empty := FocusScope {
+                public function focus-first() { example.focus(); }
+
+                vertical-stretch: root.count > 0 ? 0 : 1;
+                focus-on-click: false;
+                focus-on-tab-navigation: false;
+
+                VerticalLayout {
+                    alignment: start;
+                    padding-left: Theme.edge - Theme.gap;
+                    padding-right: Theme.rail;
+                    spacing: Theme.gap;
+
+                    if !ScriptList.message.is-empty: VerticalLayout {
+                        padding-left: Theme.gap;
+
+                        Sentence {
+                            text: ScriptList.message;
+                            accessible-live-region: polite;
+                        }
+                    }
+
+                    if root.count == 0: VerticalLayout {
+                        padding-left: Theme.gap;
+
+                        Sentence {
+                            text: ScriptList.words.empty;
+                            color: Theme.quiet;
+                        }
+                    }
+
+                    HorizontalLayout {
+                        padding-left: Theme.gap;
+                        // The hidden one must leave no gap either.
+                        spacing: root.count == 0 ? Theme.gap : 0;
+                        alignment: start;
+
+                        example := Button {
+                            visible: root.count == 0;
+                            width: self.visible ? self.preferred-width : 0;
+                            help: ScriptList.example-help;
+                            chosen => { ScriptList.add-example(); }
+                        }
+
+                        Button {
+                            help: ScriptList.folder-help;
+                            chosen => { ScriptList.open-folder(); }
+                        }
+                    }
+                }
+            }
+        }
+
+        question := FocusScope {
+            visible: root.previewing;
+            enabled: root.previewing;
+            focus-on-click: false;
+            focus-on-tab-navigation: false;
+            // Esc leaves the clip as it is, and only the question is left.
+            capture-key-pressed(event) => {
+                if event.text == Key.Escape && Keys.alone(event) {
+                    if !event.repeat {
+                        ScriptList.discard();
+                    }
+                    return accept;
+                }
+                // The focus stays on the answers, so the arrows are free for the text.
+                if Keys.alone(event) && (event.text == Key.UpArrow || event.text == Key.DownArrow) {
+                    if ScriptList.lines.length > 0 {
+                        lines.go(event.text == Key.UpArrow ? -1 : 1);
+                    } else {
+                        root.scroll-head(event.text == Key.UpArrow ? -Theme.row : Theme.row);
+                    }
+                    return accept;
+                }
+                if Keys.alone(event) && (event.text == Key.PageUp || event.text == Key.PageDown) {
+                    let by = (event.text == Key.PageUp ? -1 : 1) * max(Theme.row / 2, head.height - Theme.row / 2);
+                    if !root.scroll-head(by) && ScriptList.lines.length > 0 {
+                        lines.scroll-by((event.text == Key.PageUp ? -1 : 1) * (lines.height - Theme.row));
+                    }
+                    return accept;
+                }
+                return reject;
+            }
+
+            VerticalLayout {
+                x: 0;
+                y: 0;
+                padding-top: Theme.gap;
+                padding-bottom: Theme.gap;
+                spacing: Theme.gap;
+
+                Rectangle {
+                    vertical-stretch: ScriptList.lines.length > 0 ? 0 : 1;
+                    // With lines below, a long title leaves them their room.
+                    min-height: ScriptList.lines.length > 0 ? min(asked.preferred-height, max(Theme.row * 3, root.height / 2)) : Theme.row;
+                    max-height: ScriptList.lines.length > 0 ? self.min-height : 100000px;
+
+                    head := Flickable {
+                        content-width: self.width;
+                        content-height: asked.preferred-height;
+
+                        asked := VerticalLayout {
+                            y: 0;
+                            width: head.width;
+                            height: self.preferred-height;
+                            padding-left: Theme.edge;
+                            padding-right: Theme.rail;
+                            spacing: 4px;
+
+                            Sentence {
+                                text: ScriptList.preview;
+                                accessible-live-region: polite;
+                            }
+                            for sentence in ScriptList.lost: Sentence {
+                            text: sentence;
+                            accessible-live-region: polite;
+                        }
+                        Sentence { text: ScriptList.asked; }
+                        for change in ScriptList.changes: VerticalLayout {
+                                Sentence { text: change.what + ", " + ScriptList.words.now + ": " + change.before; }
+                                Sentence { text: change.what + ", " + ScriptList.words.after + ": " + change.after; }
+                            }
+                            for sentence in ScriptList.says: Sentence {
+                            text: sentence;
+                            accessible-live-region: polite;
+                        }
+                        }
+                    }
+
+                    Fade {
+                        content: head.content-height;
+                        offset: head.content-y;
+                    }
+
+                    ScrollMark {
+                        inset: 4px;
+                        view: head.height;
+                        content: head.content-height;
+                        offset <=> head.content-y;
+                    }
+                }
+
+                lines := Changes {
+                    visible: ScriptList.lines.length > 0;
+                    vertical-stretch: ScriptList.lines.length > 0 ? 1 : 0;
+                    max-height: ScriptList.lines.length > 0 ? 100000px : 0;
+                    help: ScriptList.lines-help;
+                    rows: ScriptList.lines;
+                    changes: ScriptList.line-changes;
+                }
+
+                HorizontalLayout {
+                    padding-left: Theme.edge;
+                    padding-right: Theme.rail;
+                    alignment: space-between;
+                    spacing: Theme.gap;
+
+                    // The one that changes nothing stands at the left and has the focus.
+                    leave := Button {
+                        help: ScriptList.discard-help;
+                        chosen => { ScriptList.discard(); }
+                    }
+                    Button {
+                        help: ScriptList.apply-help;
+                        primary: !ScriptList.drops && !ScriptList.unseen;
+                        chosen => { ScriptList.apply(); }
+                    }
+                }
+            }
+        }
+    }
+}

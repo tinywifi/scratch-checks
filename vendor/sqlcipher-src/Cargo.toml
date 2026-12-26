@@ -1,0 +1,15 @@
+# libsqlite3-sys 0.41 asks for exactly SQLCipher 4.21, which is built on SQLite 3.54.1. That
+# SQLite leaves pieces of deleted rows in the free middle of a page, also with secure_delete.
+# 3.55.0 overwrites them, so this passes SQLCipher 4.22 on in its place. The root manifest
+# patches it in. Remove both once rusqlite has a release with SQLCipher 4.22 or newer.
+[package]
+name = "sqlcipher-src"
+version = "421.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+newer = { package = "sqlcipher-src", version = "=422.0.0" }
+
+[workspace]

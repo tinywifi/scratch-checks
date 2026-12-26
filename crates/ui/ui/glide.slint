@@ -1,0 +1,635 @@
+import { Theme } from "theme.slint";
+import { ClipPreview, ListMark, ListView, Slot } from "clip-list.slint";
+import { Label, QuietLabel, Selection } from "parts.slint";
+import { Knot } from "marks.slint";
+import { TextTools } from "text.slint";
+import { ClipRow, Clips, Found, KeysGoTo, KeyHint, PreviewKind } from "clips.slint";
+
+component Symbol inherits Path {
+    in property <string> kind;
+    width: 20px * Theme.scale;
+    height: self.width;
+    viewbox-width: 20;
+    viewbox-height: 20;
+    stroke-width: 1.55px * Theme.scale;
+    stroke-line-cap: round;
+    commands: kind == "search" ? "M15 9a6 6 0 1 1-12 0a6 6 0 1 1 12 0M13.5 13.5L18 18"
+        : kind == "settings" ? "M2 6H6M10 6H18M2 14H10M14 14H18M10 6a2 2 0 1 1-4 0a2 2 0 1 1 4 0M14 14a2 2 0 1 1-4 0a2 2 0 1 1 4 0"
+        : kind == "code" ? "M6 5L1.5 10L6 15M14 5L18.5 10L14 15M12 3L8 17"
+        : kind == "files" ? "M6 14V2H13L17 6V14ZM12 2V7H17M3 6V17H13"
+        : kind == "link" ? "M8 6L10 4A4.25 4.25 0 0 1 16 10L14 12M12 14L10 16A4.25 4.25 0 0 1 4 10L6 8M7 13L13 7"
+        : kind == "enter" ? "M17 4V12H3M7 8L3 12L7 16"
+        : "M3 6V4H17V6M10 4V16M7 16H13";
+}
+
+component GlideRow inherits Rectangle {
+    in property <ClipRow> data;
+    in property <bool> selected;
+    in property <bool> pointed;
+    in property <string> number;
+    property <float> s: Theme.scale;
+    property <bool> code: data.kind == PreviewKind.code;
+    property <bool> photo: data.kind == PreviewKind.image;
+    property <bool> files: data.kind == PreviewKind.files;
+    property <string> digit: !number.is-empty ? number : data.marked ? data.order : "";
+    property <color> ink: selected ? Theme.on-selected : Theme.text;
+    property <color> secondary: selected || data.marked ? ink : Theme.quiet;
+    property <length> start: (photo && selected && digit.is-empty ? 144px : 42px) * s;
+    property <length> room: max(0px, source.x - 16px * s - start - (data.pinned ? 21px * s : 0px));
+
+    Selection {
+        x: 10px * root.s;
+        width: parent.width - 2 * self.x;
+        chosen: root.selected;
+        ground: root.pointed ? Theme.hover : root.data.marked ? Theme.marked : transparent;
+        if !root.digit.is-empty: Label {
+            x: 0;
+            y: 0;
+            width: 40px * root.s;
+            height: 39px * root.s;
+            horizontal-alignment: center;
+            text: root.digit;
+            font-size: 16px * root.s;
+            font-weight: 600;
+            color: root.selected ? root.ink : Theme.focus;
+        }
+        if root.digit.is-empty && root.photo: Rectangle {
+            x: (root.selected ? 12px : 6px) * root.s;
+            width: (root.selected ? 112px : 28px) * root.s;
+            height: (root.selected ? 70px : 20px) * root.s;
+            border-radius: 4px * root.s;
+            clip: true;
+            Image {
+                width: 100%;
+                height: 100%;
+                source: root.data.thumbnail;
+                image-fit: contain;
+                changed source => { }
+            }
+        }
+        if root.digit.is-empty && root.data.kind == PreviewKind.colour: Rectangle {
+            x: 11px * root.s;
+            y: 11px * root.s;
+            width: 18px * root.s;
+            height: self.width;
+            border-radius: Theme.field-radius;
+            background: root.data.colour;
+            border-color: root.secondary;
+            border-width: Theme.stroke;
+        }
+        if root.digit.is-empty && !root.photo && root.data.kind != PreviewKind.colour: Symbol {
+            x: 10px * root.s;
+            y: 10px * root.s;
+            kind: root.code ? "code" : root.files ? "files" : !root.data.host.is-empty ? "link" : "text";
+            stroke: root.secondary;
+        }
+        if root.data.matches.length > 0: Found {
+            x: title.x;
+            y: title.y;
+            width: title.width;
+            height: title.height;
+            text: title.text;
+            spans: root.data.matches;
+            font-family: title.font-family;
+            font-size: title.font-size;
+            font-weight: title.font-weight;
+            cut: title.preferred-width > title.width;
+            on-accent: root.selected;
+            ink: Theme.match;
+            hit-ink: Theme.on-match;
+            z: 1;
+        }
+        title := Label {
+            x: root.start;
+            y: root.selected && root.photo ? 10px * root.s : 0px;
+            width: max(0px, root.room - (more.text.is-empty ? 0px : more.preferred-width + Theme.gap));
+            height: 39px * root.s;
+            text: root.data.line;
+            font-family: root.code ? Theme.code-font : "";
+            font-size: root.code ? (Clips.places-open ? 12.5px * root.s : Theme.body) : (root.selected ? 17px : 16px) * root.s;
+            font-weight: root.selected && !root.code ? 600 : 400;
+            color: root.ink;
+            changed text => { }
+        }
+        more := Label {
+            x: title.x + min(title.width, title.preferred-width) + Theme.gap;
+            y: 0;
+            height: title.height;
+            text: root.selected || root.data.more.is-empty ? "" : "+" + root.data.more;
+            color: root.secondary;
+        }
+        if root.selected && !root.files: Label {
+            x: root.start;
+            y: (root.photo ? 44px : 29px) * root.s;
+            width: root.room - (!root.digit.is-empty && root.data.kind == PreviewKind.colour ? 30px * root.s : 0px);
+            height: (root.photo ? 22px : 48px) * root.s;
+            text: root.photo ? root.data.size : !root.data.host.is-empty ? root.data.host : root.data.second;
+            font-family: root.code ? Theme.code-font : "";
+            font-size: root.code ? Theme.body : 15px * root.s;
+            wrap: word-wrap;
+            color: root.secondary;
+            changed text => { }
+        }
+        if root.selected && !root.digit.is-empty && root.data.kind == PreviewKind.colour: Rectangle {
+            x: root.start + min(134px * root.s, root.room - self.width);
+            y: 46px * root.s;
+            width: 24px * root.s;
+            height: 14px * root.s;
+            border-radius: 3px * root.s;
+            background: root.data.colour;
+            border-width: Theme.stroke;
+            border-color: root.ink;
+        }
+        if root.selected && root.files: Rectangle {
+            x: root.start;
+            y: 33px * root.s;
+            width: root.room;
+            height: 40px * root.s;
+            for name[i] in root.data.files: Label {
+                property <length> column: min(142px * root.s, parent.width / 2);
+                x: mod(i, 2) * self.column;
+                y: floor(i / 2) * self.height;
+                height: parent.height / 2;
+                width: (mod(i, 2) == 0 ? self.column - Theme.gap : parent.width - self.column);
+                text: name;
+                color: root.secondary;
+            }
+        }
+        if root.data.pinned: Knot {
+            x: source.x - 29px * root.s;
+            y: 12px * root.s;
+            label: @tr("Kept");
+            ink: root.secondary;
+        }
+        if root.data.source-matches.length > 0: Found {
+            x: source.x;
+            y: source.y;
+            width: source.width;
+            height: source.height;
+            spans: root.data.source-matches;
+            text: source.text;
+            font-size: source.font-size;
+            on-accent: root.selected;
+            ink: Theme.match;
+            hit-ink: Theme.on-match;
+            z: 1;
+            cut: source.preferred-width > source.width;
+        }
+        source := QuietLabel {
+            x: age.x - self.width - 6px * root.s;
+            y: 0;
+            width: min(118px * root.s, parent.width * 0.2);
+            height: title.height;
+            text: root.data.source;
+            color: root.secondary;
+        }
+        age := QuietLabel {
+            x: parent.width - self.width - 12px * root.s;
+            y: 0;
+            width: 40px * root.s;
+            height: title.height;
+            text: root.data.age + root.data.age-unit;
+            horizontal-alignment: right;
+            color: root.secondary;
+        }
+        if root.selected && !root.photo && !root.data.marked: QuietLabel {
+            x: source.x;
+            y: 40px * root.s;
+            width: age.x + age.width - self.x;
+            text: root.data.size;
+            color: root.secondary;
+        }
+    }
+}
+
+component History inherits Rectangle {
+    property <length> gap: Theme.gap * Theme.scale;
+    clips := ListView {
+        y: 12px * Theme.scale;
+        step: 39px * Theme.scale;
+        extra: 46px * Theme.scale;
+        // Leave the incomplete slot below the list when the window is short.
+        height: min(parent.height - 2 * self.y, self.extra + root.gap
+            + max(1, floor((parent.height - 2 * self.y - self.extra - root.gap) / self.step)) * self.step);
+
+        for clip[index] in Clips.rows: slot := Slot {
+            place: index;
+            data: clip;
+            list: clips.room;
+            offset: clips.content-y;
+            above: clip.starts-section && index > 0 ? root.gap : 0px;
+
+            if slot.above > 0px: Rectangle {
+                x: 21px * Theme.scale;
+                y: (-root.gap - self.height) / 2;
+                width: parent.width - 2 * self.x;
+                height: Theme.stroke;
+                background: Theme.line.with-alpha(0.25);
+            }
+            GlideRow {
+                data: clip;
+                selected: slot.selected;
+                pointed: slot.pointed;
+                number: slot.number;
+            }
+        }
+    }
+
+    ListMark {
+        height: clips.height;
+        inset: 3px;
+        spare: Theme.gap;
+        view: clips.height;
+        content: clips.content-height;
+        offset <=> clips.content-y;
+    }
+}
+
+component Target inherits TouchArea {
+    in property <string> name;
+    accessible-role: button;
+    accessible-label: root.name;
+    // As in `FoundLabel`.
+    changed accessible-label => { }
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+}
+
+export component FullPreview inherits Rectangle {
+    ClipPreview {
+        x: 16px * Theme.scale;
+        y: bar.height - Theme.row;
+        width: parent.width - 2 * self.x + 12px;
+        height: parent.height - self.y;
+    }
+    bar := Rectangle {
+        y: 0;
+        height: 44px * Theme.scale;
+        background: Theme.list;
+        if Clips.preview.kind == PreviewKind.code: Symbol {
+            x: 20px * Theme.scale;
+            kind: "code";
+            stroke: Theme.quiet;
+        }
+        HorizontalLayout {
+            x: (Clips.preview.kind == PreviewKind.code ? 52px : 21px) * Theme.scale;
+            width: position.x - self.x - Theme.gap;
+            spacing: 20px * Theme.scale;
+            alignment: start;
+            Label {
+                min-width: 0px;
+                font-size: 15px * Theme.scale;
+                font-weight: 600;
+                text: Clips.preview.source;
+            }
+            QuietLabel {
+                min-width: 0px;
+                font-size: Theme.body;
+                text: Clips.preview.detail;
+            }
+        }
+        position := QuietLabel {
+            x: parent.width - self.width - 90px * Theme.scale;
+            width: 100px * Theme.scale;
+            horizontal-alignment: right;
+            text: Clips.preview.position.is-empty ? @tr("{} of {}", Clips.selected + 1, Clips.rows.length) : Clips.preview.position;
+        }
+        for by[i] in [-1, 1]: Target {
+            x: parent.width - (83px - 34px * i) * Theme.scale;
+            width: 34px * Theme.scale;
+            name: by < 0 ? @tr("Previous clip") : @tr("Next clip");
+            enabled: !Clips.question && Clips.selected + by >= 0 && Clips.selected + by < Clips.rows.length;
+            clicked => { Clips.pick(Clips.selected + by, { shift: false }); }
+            Symbol {
+                commands: by < 0 ? "M4 13L10 7L16 13" : "M4 7L10 13L16 7";
+                stroke: !parent.enabled ? Theme.quiet : parent.has-hover ? Theme.focus : Theme.text;
+            }
+        }
+    }
+}
+
+component Body inherits Rectangle {
+    background: Theme.sheet;
+    if Clips.large: FullPreview { }
+    if !Clips.large: HorizontalLayout {
+        if Clips.places-open: list := Flickable {
+            width: min(160px * Theme.scale, root.width / 3);
+            content-height: max(self.height, (40px + 39px * Clips.places.length) * Theme.scale);
+            Rectangle {
+                width: parent.width;
+                height: parent.content-height;
+                background: Theme.list;
+                for item[i] in Clips.places: entry := Selection {
+                    x: Theme.gap;
+                    width: parent.width - 2 * self.x;
+                    height: 39px * Theme.scale;
+                    y: (item.group ? 28px : 12px) * Theme.scale + i * self.height;
+                    chosen: item.id == Clips.place;
+                    if Clips.keys-go-to == KeysGoTo.places && item.id == Clips.place-marked: Rectangle {
+                        init => { list.content-y = max(min(list.content-y, -entry.y), list.height - entry.y - entry.height); }
+                        border-width: 2px;
+                        border-color: parent.chosen ? Theme.on-selected : Theme.focus;
+                        border-radius: Theme.row-radius;
+                    }
+                    ground: hit.has-hover ? Theme.hover : transparent;
+                    Label {
+                        x: (14px + item.depth * 8px) * Theme.scale;
+                        width: parent.width - 2 * self.x;
+                        color: parent.chosen ? Theme.on-selected : Theme.text;
+                        font-weight: parent.chosen ? 600 : 400;
+                        font-size: 15px * Theme.scale;
+                        text: item.number.is-empty ? item.label : item.label + "  " + item.number;
+                    }
+                    hit := Target {
+                        name: item.label;
+                        enabled: !Clips.question;
+                        clicked => { Clips.open(item.id); }
+                    }
+                }
+            }
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+            History { }
+            if !Clips.nothing.is-empty: VerticalLayout {
+                alignment: center;
+                // A longer language needs two lines of the sentence in the lowest window.
+                spacing: 0;
+                Label {
+                    horizontal-alignment: center;
+                    font-size: 21px * Theme.scale;
+                    font-weight: 600;
+                    text: Clips.nothing;
+                }
+                QuietLabel {
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                    font-size: Theme.body;
+                    text: Clips.nothing == @tr("Nothing copied yet") ? @tr("Copy text or a picture to see it here.") : TextTools.typed.is-empty ? "" : @tr("Try a shorter search.");
+                }
+            }
+        }
+    }
+}
+
+// The window supplies the one shared search input between the glass and the buttons.
+export component GlideHeader inherits Rectangle {
+    in property <string> kept-label: @tr("Kept");
+    out property <length> search-end: commands.x;
+    height: 64px * Theme.scale;
+    background: Theme.sheet;
+    Symbol {
+        x: 19px * Theme.scale;
+        width: 23px * Theme.scale;
+        kind: "search";
+        stroke: Theme.quiet;
+    }
+    commands := Target {
+        enabled: !Clips.question;
+        x: kept.x - self.width;
+        width: min(parent.width / 3, caption.preferred-width + 20px * Theme.scale);
+        name: @tr("Commands");
+        clicked => { Clips.command("commands"); }
+        caption := Label {
+            width: parent.width - 20px * Theme.scale;
+            horizontal-alignment: right;
+            text: Clips.count.is-empty ? @tr(">  Commands") : Clips.count;
+            color: parent.has-hover ? Theme.focus : Theme.quiet;
+        }
+    }
+    kept := Target {
+        enabled: !Clips.question;
+        x: settings.x - self.width;
+        width: 130px * Theme.scale;
+        name: root.kept-label;
+        clicked => { Clips.command("show-kept"); }
+        Knot {
+            x: 12px * Theme.scale;
+            width: 18px * Theme.scale;
+            ink: kept.has-hover ? Theme.focus : Theme.text;
+            label: kept.name;
+        }
+        Label {
+            x: 36px * Theme.scale;
+            width: parent.width - self.x;
+            font-size: 15px * Theme.scale;
+            color: kept.has-hover ? Theme.focus : Theme.text;
+            text: Clips.kept.is-empty ? kept.name : kept.name + "  " + Clips.kept;
+        }
+    }
+    settings := Target {
+        enabled: !Clips.question;
+        x: parent.width - self.width;
+        width: 61px * Theme.scale;
+        name: Clips.settings.label;
+        clicked => { Clips.command("settings"); }
+        Rectangle {
+            x: 0;
+            width: Theme.stroke;
+            height: 36px * Theme.scale;
+            background: Theme.line.with-alpha(0.25);
+        }
+        Symbol {
+            kind: "settings";
+            stroke: settings.has-hover ? Theme.focus : Theme.text;
+        }
+    }
+    Rectangle {
+        y: parent.height - self.height;
+        height: Theme.stroke;
+        background: Theme.line.with-alpha(0.25);
+    }
+}
+
+component Hint inherits Target {
+    in property <KeyHint> hint;
+    in property <bool> strong;
+    in property <bool> pointed: root.has-hover;
+    in property <bool> focused;
+    if root.focused: Rectangle {
+        x: -4px;
+        width: parent.width + 8px;
+        height: parent.height - 10px;
+        border-radius: Theme.field-radius;
+        border-width: 2px;
+        border-color: Theme.focus;
+    }
+    name: hint.key + " " + hint.action;
+    width: words.preferred-width;
+    words := HorizontalLayout {
+        spacing: Theme.gap;
+        if !root.hint.key.is-empty: Label {
+            text: root.hint.key;
+            color: root.strong ? Theme.focus : Theme.quiet;
+        }
+        Label {
+            // As in `FoundLabel`.
+            changed accessible-label => { }
+            text: root.hint.action;
+            font-weight: root.strong ? 600 : 400;
+            color: Clips.question ? Theme.danger : root.strong ? Theme.focus : Theme.quiet;
+            if root.pointed: Rectangle {
+                y: (parent.height + Theme.body) / 2 + 3px;
+                height: Theme.stroke;
+                background: parent.color;
+            }
+        }
+    }
+}
+
+export component GlideFooter inherits Rectangle {
+    height: 48px * Theme.scale;
+    background: Theme.list;
+    property <length> inset: 21px * Theme.scale;
+    property <KeyHint> primary: Clips.question ? Clips.answers[0] : Clips.primary;
+    property <bool> empty: Clips.rows.length == 0 && !Clips.question;
+    in property <int> pointed-hint: -1;
+    Rectangle {
+        y: 0;
+        height: Theme.stroke;
+        background: Theme.line.with-alpha(0.25);
+    }
+    action := Target {
+        x: parent.width - root.inset - self.width;
+        width: min(parent.width * 0.58, verb.preferred-width + 46px * Theme.scale);
+        name: root.primary.key + " " + root.primary.action;
+        clicked => {
+            if Clips.question { Clips.answered(0); }
+            else { Clips.command(Clips.primary.id); }
+        }
+        Label {
+            // As in `FoundLabel`.
+            changed accessible-label => { }
+            x: 0;
+            width: parent.width - 46px * Theme.scale;
+            height: parent.height;
+            wrap: word-wrap;
+            horizontal-alignment: right;
+            font-size: 15px * Theme.scale;
+            font-weight: 600;
+            text: root.primary.action;
+            color: Theme.focus;
+            if action.has-hover: Rectangle {
+                y: (parent.height + Theme.body) / 2 + 3px;
+                height: Theme.stroke;
+                background: Theme.focus;
+            }
+        }
+        verb := Label {
+            // As in `FoundLabel`.
+            changed accessible-label => { }
+            visible: false;
+            text: root.primary.action;
+            font-size: 15px * Theme.scale;
+            font-weight: 600;
+        }
+        Rectangle {
+            x: parent.width - self.width;
+            width: 32px * Theme.scale;
+            height: 24px * Theme.scale;
+            border-radius: Theme.field-radius;
+            background: Theme.accent;
+            border-width: Theme.outline ? 2px : 0px;
+            border-color: Theme.outline-ink;
+            if !root.empty: Symbol {
+                kind: "enter";
+                stroke: Theme.on-accent;
+            }
+            if root.empty: QuietLabel {
+                text: root.primary.key;
+                color: Theme.on-accent;
+            }
+        }
+        if Clips.at-primary || (Clips.question && Clips.answer <= 0): Rectangle {
+            x: -8px;
+            width: parent.width + 16px;
+            border-width: 2px;
+            border-color: Theme.focus;
+            border-radius: Theme.row-radius;
+            height: 36px * Theme.scale;
+        }
+    }
+    Rectangle {
+        x: root.inset;
+        width: action.x - self.x - Theme.gap;
+        if !Clips.notice.is-empty: TouchArea {
+            changed has-hover => { Clips.notice-pointed = self.has-hover; }
+            HorizontalLayout {
+                spacing: Theme.gap;
+                alignment: start;
+                Label {
+                    // As in `FoundLabel`.
+                    changed accessible-label => { }
+                    min-width: 0px;
+                    wrap: word-wrap;
+                    // More of them would push the first one out of the footer.
+                    max-lines: 2;
+                    font-weight: Clips.question ? 600 : 400;
+                    text: Clips.notice;
+                    accessible-live-region: polite;
+                }
+                // Cancel already occupies the primary button.
+                for n in max(0, Clips.answers.length - (Clips.question ? 1 : 0)): Hint {
+                    property <int> index: n + (Clips.question ? 1 : 0);
+                    strong: true;
+                    focused: Clips.answer == self.index;
+                    hint: Clips.answers[self.index];
+                    clicked => { Clips.answered(self.index); }
+                }
+            }
+        }
+        if Clips.notice.is-empty && !root.empty: hints := HorizontalLayout {
+            property <length> room: action.x - root.inset - Theme.gap;
+            // An action that the arrow keys reach comes into sight.
+            property <length> reach;
+            property <bool> left: Clips.action < 0;
+            changed left => { self.reach = 0px; }
+            x: min(0px, self.room - self.reach);
+            width: self.preferred-width;
+            spacing: 20px * Theme.scale;
+            for item[i] in Clips.keys: Hint {
+                pointed: self.has-hover || root.pointed-hint == i;
+                clicked => { Clips.command(item.id); }
+                focused: Clips.action == i;
+                changed focused => {
+                    if self.focused { hints.reach = self.x + self.width; }
+                }
+                hint: item;
+                visible: self.focused || (hints.x + self.x > -1px && hints.x + self.x + self.width <= hints.room);
+            }
+        }
+        if Clips.notice.is-empty && root.empty: HorizontalLayout {
+            alignment: start;
+            spacing: Theme.gap;
+            Rectangle {
+                width: 28px * Theme.scale;
+                Image {
+                    width: parent.width;
+                    height: self.width;
+                    source: @image-url("../../../packaging/icon/hoardling.iconset/icon_32x32@2x.png");
+                }
+            }
+            Label {
+                text: @tr("Hoardling");
+                color: Theme.quiet;
+            }
+        }
+    }
+}
+
+export component GlidePage inherits Rectangle {
+    header := GlideHeader { y: 0; }
+    property <length> left: 52px * Theme.scale;
+    property <length> right: root.width - header.search-end;
+    changed left => { Clips.search-left = root.left; }
+    changed right => { Clips.search-right = root.right; }
+    init => {
+        Clips.search-left = root.left;
+        Clips.search-right = root.right;
+    }
+    Body {
+        y: header.height;
+        height: footer.y - self.y;
+    }
+    footer := GlideFooter { y: parent.height - self.height; }
+}

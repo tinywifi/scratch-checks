@@ -1,0 +1,96 @@
+import { Theme } from "../../../ui/ui/theme.slint";
+import { Descriptions } from "../../../ui/ui/describe.slint";
+import { Keys, QuietLabel } from "../../../ui/ui/parts.slint";
+
+export struct FooterKey {
+    key: string,
+    action: string,
+}
+
+// What the app says of the window. The properties of a component that others inherit are not public.
+export global Around {
+    in property <string> name;
+    in property <[FooterKey]> footer;
+    // Esc got no other answer.
+    callback left();
+}
+
+// Stands for the window of the app, with a head and a footer as high as they are there.
+export component Frame inherits Window {
+    preferred-width: 720px;
+    preferred-height: 440px;
+    min-width: 0;
+    min-height: 0;
+    background: Theme.surface;
+    default-font-size: Theme.body;
+
+    Descriptions {
+        key-pressed(event) => {
+            if event.text == Key.Escape && Keys.alone(event) {
+                Around.left();
+                return accept;
+            }
+            return reject;
+        }
+
+        VerticalLayout {
+            Rectangle {
+                height: 48px;
+
+                QuietLabel {
+                    x: Theme.edge;
+                    text: Around.name;
+                    font-size: 15px;
+                    accessible-role: none;
+                }
+            }
+
+            Rectangle {
+                height: 1px;
+                background: Theme.line;
+            }
+
+            Rectangle {
+                vertical-stretch: 1;
+                clip: true;
+
+                @children
+            }
+
+            Rectangle {
+                height: 1px;
+                background: Theme.line;
+            }
+
+            Rectangle {
+                height: 32px;
+
+                HorizontalLayout {
+                    x: Theme.edge;
+                    width: self.preferred-width;
+                    spacing: 2 * Theme.gap;
+
+                    for shown in Around.footer: HorizontalLayout {
+                        spacing: 5px;
+
+                        QuietLabel {
+                            accessible-role: none;
+                            text: shown.key;
+                            color: Theme.text;
+                        }
+
+                        QuietLabel {
+                            accessible-role: none;
+                            text: shown.action;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        border-width: 1px;
+        border-color: Theme.mark;
+    }
+}

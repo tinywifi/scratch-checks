@@ -1,0 +1,409 @@
+import { Theme } from "theme.slint";
+import { Describe, Described, Help } from "describe.slint";
+import { Calm, Chord, Keys, Label, QuietLabel, Word } from "parts.slint";
+import { Fade, ListView, ScrollMark } from "list.slint";
+
+export struct KeyRow {
+    // Stays with the command, clip or group, such as "global/pause" or "window/delete".
+    id: string,
+    // The name of its section. Commands stand in two of them under the same words.
+    area: string,
+    // A heading above this row. Empty for all but the first row of a section.
+    section: string,
+    // The label says what the key does.
+    help: Help,
+    // As a person reads it. Empty if there is none.
+    key: string,
+    // It is not the standard one, so there is something to go back to.
+    changed: bool,
+    // A warning about the key, or why it does not work.
+    note: string,
+    // The note says that the key does not work.
+    broken: bool,
+}
+
+export struct KeyWords {
+    list: string,
+    press: string,
+    remove: string,
+    standard: string,
+    cancel: string,
+    replace: string,
+    none: string,
+    empty: string,
+}
+
+export global KeyList {
+    in property <[KeyRow]> rows;
+    in property <KeyWords> words;
+    // What stands in the search field of the frame.
+    in property <string> typed;
+    in-out property <int> current;
+    out property <KeyRow> marked: self.rows[self.current];
+    // For the footer. Nothing is confirmed while `fresh`: a change was made just now, and the
+    // frame reads it for the keys that it takes itself.
+    in-out property <bool> fresh;
+    out property <bool> can-record: self.recording.is-empty && self.rows.length > 0;
+    out property <bool> can-remove: self.can-record && (!self.marked.key.is-empty || self.marked.broken);
+    out property <bool> can-reset: self.can-record && self.marked.changed;
+    // The marked row is another one, or says something else.
+    callback marked-changed();
+
+    // The id of the row that records. Empty if none does.
+    in property <string> recording;
+    // What is held down just now, by its real name.
+    in property <string> pressed;
+    // What the recorder says: how it works, or why a key was not taken.
+    in property <string> message;
+    in property <bool> refused;
+    // Another row of Hoardling has what was pressed, and it can be taken over.
+    in property <bool> replaceable;
+
+    callback search(text: string);
+    // Starts the recorder.
+    callback record(id: string);
+    callback remove(id: string, was: string);
+    callback reset(id: string);
+    // Leaves the recorder without setting a key.
+    callback cancel();
+    callback replace();
+}
+
+component Line inherits VerticalLayout {
+    in property <KeyRow> data;
+    in property <bool> current;
+    in property <bool> focused;
+    in property <bool> recording;
+    callback picked();
+    callback recorded();
+    // A word was clicked that moves what stands under the pointer.
+    callback changing();
+
+    property <bool> selected: root.current && !root.recording;
+    property <color> ink: root.selected ? Theme.on-accent : Theme.text;
+    property <color> faint: root.selected ? Theme.on-accent : Theme.quiet;
+
+    if !root.data.section.is-empty: Rectangle {
+        height: Theme.row;
+
+        QuietLabel {
+            x: Theme.edge;
+            width: parent.width - self.x - Theme.rail;
+            height: parent.height;
+            text: root.data.section;
+        }
+    }
+
+    row := Described {
+        help: root.data.help;
+        focused: root.focused && root.current;
+        names-itself: label.preferred-width <= label.width;
+        clicked => { root.picked(); }
+        head: Theme.row;
+
+        accessible-role: list-item;
+        accessible-label: root.data.help.label + ", " + root.data.area + ", " + (root.data.key.is-empty ? KeyList.words.none : root.data.key) + (root.recording ? ", " + KeyList.words.press : "");
+        accessible-description: row.spoken + (root.data.note.is-empty ? "" : " " + root.data.note);
+        accessible-item-selectable: true;
+        accessible-item-selected: root.current;
+        accessible-action-default => { root.recorded(); }
+
+        area := VerticalLayout {
+            padding-top: 1px;
+            padding-bottom: 1px;
+            padding-left: Theme.gap;
+            padding-right: Theme.rail;
+
+            Rectangle {
+                border-radius: Theme.radius;
+                background: root.selected ? Theme.accent : root.recording || row.pointed ? Theme.hover : transparent;
+                border-width: root.recording ? 2px : root.selected ? Theme.accent-border : 0px;
+                border-color: root.recording ? Theme.focus : Theme.outline-ink;
+
+                VerticalLayout {
+                    HorizontalLayout {
+                        height: Theme.row - 2px;
+                        padding-left: Theme.edge - Theme.gap;
+                        padding-right: Theme.gap;
+                        spacing: Theme.gap;
+
+                        label := Label {
+                            accessible-role: none;
+                            horizontal-stretch: 1;
+                            min-width: 40px;
+                            text: root.data.help.label;
+                            color: root.ink;
+                        }
+
+                        if row.pointed && !root.recording && (!root.data.key.is-empty || root.data.broken): Word {
+                            text: KeyList.words.remove;
+                            marked: root.selected;
+                            subject: root.data.id;
+                            chosen => {
+                                root.changing();
+                                KeyList.remove(root.data.id, root.data.key);
+                            }
+                        }
+                        if row.pointed && !root.recording && root.data.changed: Word {
+                            text: KeyList.words.standard;
+                            marked: root.selected;
+                            subject: root.data.id;
+                            chosen => {
+                                // The recorder may open, and it has to be seen.
+                                root.picked();
+                                root.changing();
+                                KeyList.reset(root.data.id);
+                            }
+                        }
+
+                        if !root.recording: TouchArea {
+                            horizontal-stretch: 0;
+                            clicked => { root.recorded(); }
+
+                            HorizontalLayout {
+                                if root.data.key.is-empty: QuietLabel {
+                                    accessible-role: none;
+                                    text: KeyList.words.none;
+                                    color: root.faint;
+                                }
+                                if !root.data.key.is-empty: Chord {
+                                    text: root.data.key;
+                                    marked: root.selected;
+                                }
+                            }
+                        }
+
+                        if root.recording: Label {
+                            accessible-role: text;
+                            accessible-live-region: polite;
+                            text: KeyList.pressed.is-empty ? KeyList.words.press : KeyList.pressed;
+                            color: KeyList.pressed.is-empty ? Theme.quiet : Theme.text;
+                        }
+                        if root.recording && KeyList.replaceable: Word {
+                            text: KeyList.words.replace;
+                            subject: root.data.id;
+                            chosen => { KeyList.replace(); }
+                        }
+                        if root.recording: Word {
+                            text: KeyList.words.cancel;
+                            subject: root.data.id;
+                            chosen => { KeyList.cancel(); }
+                        }
+                    }
+
+                    if root.recording || !root.data.note.is-empty: VerticalLayout {
+                        padding-left: Theme.edge - Theme.gap;
+                        padding-right: Theme.gap;
+                        padding-bottom: 6px;
+
+                        Rectangle {
+                            border-radius: Theme.radius;
+                            background: root.recording && KeyList.refused ? Theme.refused : transparent;
+
+                            VerticalLayout {
+                                padding-left: root.recording && KeyList.refused ? 6px : 0;
+                                padding-right: 6px;
+                                padding-top: root.recording && KeyList.refused ? 3px : 0;
+                                padding-bottom: root.recording && KeyList.refused ? 3px : 0;
+
+                                if !root.recording: QuietLabel {
+                                    accessible-role: none;
+                                    text: root.data.note;
+                                    color: root.selected ? Theme.on-accent : root.data.broken ? Theme.wrong : Theme.quiet;
+                                    wrap: word-wrap;
+                                }
+                                if root.recording: QuietLabel {
+                                    accessible-role: text;
+                                    accessible-live-region: polite;
+                                    text: KeyList.message;
+                                    color: KeyList.refused ? Theme.text : Theme.quiet;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component KeysScreen inherits Rectangle {
+    public function open() {
+        scope.focus();
+        // The row that is marked from the start can lie far down.
+        root.opened = true;
+        later.running = true;
+    }
+    property <bool> opened;
+
+    // For the footer of the frame.
+    out property <bool> recording: !KeyList.recording.is-empty;
+    property <KeyRow> marked: KeyList.marked;
+    changed marked => { KeyList.marked-changed(); }
+    property <bool> fresh: calm.fresh;
+    changed fresh => { KeyList.fresh = root.fresh; }
+    init => { KeyList.fresh = calm.fresh; }
+
+    background: Theme.surface;
+
+    property <int> count: KeyList.rows.length;
+    changed count => {
+        KeyList.current = max(min(KeyList.current, root.count - 1), 0);
+    }
+    property <string> typed: KeyList.typed;
+    changed typed => {
+        KeyList.current = 0;
+        clips.content-y = 0;
+        KeyList.search(root.typed);
+    }
+
+    // The row that records grows by what it says, which must not lie below the edge.
+    property <string> says: KeyList.recording + "\n" + KeyList.message;
+    changed says => { later.running = true; }
+    later := Timer {
+        interval: 1ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            if root.recording || root.opened {
+                clips.ensure-row-visible(KeyList.current, ScrollBehavior.instant);
+            }
+            root.opened = false;
+        }
+    }
+
+    function go(to: int) {
+        if root.count > 0 {
+            KeyList.current = to.clamp(0, root.count - 1);
+                // The rows beside it stay in view too, clear of the fade at the lower edge.
+            clips.ensure-row-visible(max(KeyList.current - 1, 0), ScrollBehavior.instant);
+            clips.ensure-row-visible(min(KeyList.current + 1, root.count - 1), ScrollBehavior.instant);
+        }
+    }
+
+    function start() {
+        if root.count > 0 {
+            Describe.close();
+            KeyList.record(root.marked.id);
+        }
+    }
+
+    function page() -> int {
+        return max(1, floor(clips.height / Theme.row) - 1);
+    }
+
+    function handle(event: KeyEvent) -> EventResult {
+        let row = root.marked;
+        if event.text == Key.Return && !event.repeat && Keys.alone(event) {
+            root.start();
+        } else if Keys.alone(event) && event.text == Key.UpArrow {
+            root.go(KeyList.current - 1);
+        } else if Keys.alone(event) && event.text == Key.DownArrow {
+            root.go(KeyList.current + 1);
+        } else if Keys.alone(event) && event.text == Key.PageUp {
+            root.go(KeyList.current - root.page());
+        } else if Keys.alone(event) && event.text == Key.PageDown {
+            root.go(KeyList.current + root.page());
+        } else if Keys.alone(event) && event.text == Key.Home {
+            root.go(0);
+        } else if Keys.alone(event) && event.text == Key.End {
+            root.go(root.count - 1);
+        } else if Keys.remove(event) && KeyList.can-remove {
+            if !event.repeat {
+                calm.restart();
+                KeyList.remove(row.id, row.key);
+            }
+        } else if event.text == "r" && event.modifiers.control && !event.modifiers.alt && !event.modifiers.shift && row.changed {
+            if !event.repeat {
+                calm.restart();
+                KeyList.reset(row.id);
+            }
+        } else {
+            return reject;
+        }
+        Describe.close();
+        return accept;
+    }
+
+    calm := Calm {
+        page: root.says;
+
+    scope := FocusScope {
+        focus-on-click: false;
+        // While it records, every key stays here, Tab and Esc too.
+        capture-key-pressed(event) => {
+            if !root.recording {
+                return reject;
+            }
+            if event.text == Key.Escape && Keys.alone(event) && !event.repeat {
+                KeyList.cancel();
+            }
+            return accept;
+        }
+        capture-key-released(event) => {
+            return root.recording ? accept : reject;
+        }
+        key-pressed(event) => { return root.handle(event); }
+        changed has-focus => {
+            if !self.has-focus && root.recording {
+                KeyList.cancel();
+            }
+            // The keys in the footer work only here.
+            KeyList.marked-changed();
+        }
+
+        clips := ListView {
+            accessible-role: list;
+            accessible-label: KeyList.words.list;
+            accessible-item-count: root.count;
+
+            for item[index] in KeyList.rows: Line {
+                width: clips.width;
+                data: item;
+                current: index == KeyList.current;
+                focused: scope.has-focus;
+                recording: item.id == KeyList.recording;
+                changing => { calm.restart(); }
+                picked => {
+                    scope.focus();
+                    // The recorder does not go on beside the mark.
+                    if root.recording && item.id != KeyList.recording {
+                        KeyList.cancel();
+                    }
+                    KeyList.current = index;
+                            }
+                recorded => {
+                    scope.focus();
+                    KeyList.current = index;
+                    Describe.close();
+                    KeyList.record(item.id);
+                }
+            }
+        }
+
+        if root.count == 0: Label {
+            x: Theme.edge;
+            y: Theme.gap;
+            width: parent.width - self.x - Theme.gap;
+            height: Theme.row;
+            text: KeyList.words.empty;
+            color: Theme.quiet;
+        }
+
+        Fade {
+            content: clips.content-height;
+            offset: clips.content-y;
+        }
+
+        ScrollMark {
+            height: parent.height - 2 * Theme.gap;
+            y: Theme.gap;
+            inset: 6px;
+            view: clips.height;
+            content: clips.content-height;
+            offset <=> clips.content-y;
+        }
+    }
+    }
+}

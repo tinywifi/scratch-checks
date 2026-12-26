@@ -1,0 +1,113 @@
+[package]
+name = "hoardling-sys"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+hoardling-core = { workspace = true }
+raw-window-handle = { workspace = true }
+zeroize = { workspace = true }
+
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+global-hotkey = { workspace = true }
+png = { workspace = true }
+tray-icon = { workspace = true }
+
+[target.'cfg(unix)'.dependencies]
+libc = { workspace = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = { workspace = true }
+block2 = { workspace = true }
+dispatch2 = { workspace = true }
+objc2-app-kit = { workspace = true, features = ["NSApplication", "NSColor", "NSColorSpace", "objc2-core-foundation", "NSResponder", "NSPasteboard", "NSPasteboardItem", "NSWorkspace", "NSRunningApplication", "NSBitmapImageRep", "NSImageRep", "NSScreen", "NSGraphics", "libc", "objc2-core-graphics", "NSWindow", "NSPanel", "NSView", "NSControl", "NSTextField", "NSParagraphStyle", "NSAccessibility", "NSAccessibilityConstants", "NSEvent", "NSSavePanel", "NSOpenPanel", "block2"] }
+objc2-application-services = { workspace = true, features = ["HIServices", "AXUIElement", "AXError", "AXValue", "libc"] }
+objc2-core-foundation = { workspace = true, features = ["CFData", "CFDictionary", "CFNumber", "CFString", "CFUUID", "CFArray"] }
+objc2-core-graphics = { workspace = true, features = ["CGEvent", "CGEventSource", "CGEventTypes", "CGRemoteOperation", "CGWindow"] }
+objc2-foundation = { workspace = true, features = ["NSArray", "NSData", "NSString", "NSRunLoop", "NSTimer", "NSDate", "NSDictionary", "NSLocale", "NSObject", "NSEnumerator", "NSValue", "block2", "NSError", "NSOperation", "NSURL", "NSURLCache", "NSURLCredentialStorage", "NSURLError", "NSHTTPCookieStorage", "NSURLRequest", "NSURLResponse", "NSURLSession", "NSPropertyList", "NSNotification", "NSAppleEventDescriptor", "NSAppleEventManager"] }
+security-framework = { workspace = true }
+
+[target.'cfg(windows)'.dependencies]
+blake3 = { workspace = true, features = ["zeroize"] }
+chacha20poly1305 = { workspace = true }
+getrandom = { workspace = true }
+hoardling-core = { workspace = true, features = ["windows-formats"] }
+png = { workspace = true }
+windows = { workspace = true, features = [
+    "std",
+    "Foundation",
+    "Foundation_Collections",
+    "Globalization",
+    "Graphics_Imaging",
+    "Media_Ocr",
+    "Security_Credentials",
+    "Storage_Streams",
+    "UI",
+    "UI_ViewManagement",
+    "Wdk_Storage_FileSystem",
+    "Wdk_System_SystemServices",
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_Ndis",
+    "Win32_Networking_WinHttp",
+    "Win32_Networking_WinSock",
+    "Win32_Security",
+    "Win32_Security_Cryptography",
+    "Win32_Security_Authorization",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_DataExchange",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_IO",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_Ole",
+    "Win32_System_Power",
+    "Win32_System_Registry",
+    "Win32_System_SystemInformation",
+    "Win32_System_SystemServices",
+    "Win32_System_Threading",
+    "Win32_System_Time",
+    "Win32_System_Variant",
+    "Win32_System_WinRT",
+    "Win32_UI_Accessibility",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_Ime",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[dev-dependencies]
+blake3 = { workspace = true, features = ["zeroize"] }
+chacha20poly1305 = { workspace = true }
+getrandom = { workspace = true }
+tempfile = { workspace = true }
+
+[target.'cfg(windows)'.dev-dependencies]
+windows = { workspace = true, features = ["Win32_System_ProcessStatus"] }
+windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell"] }
+
+[[test]]
+name = "macos_place"
+harness = false
+
+# Reading a keyboard layout works on the main thread only.
+[[test]]
+name = "macos_typing_table"
+harness = false
+
+[[test]]
+name = "macos_main_thread"
+harness = false
+
+# Starts itself a second time as the app that is in front.
+[[test]]
+name = "window"
+harness = false

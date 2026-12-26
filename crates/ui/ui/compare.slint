@@ -1,0 +1,148 @@
+import { Theme } from "theme.slint";
+import { Help } from "describe.slint";
+import { Button, Label, Notice, QuietLabel } from "parts.slint";
+import { ChangeRow, Changes } from "changes.slint";
+
+export global Compare {
+    in property <[ChangeRow]> rows;
+    // The first row of each change.
+    in property <[int]> changes;
+    // Which of them is marked. Set to 0 for two new texts.
+    in-out property <int> present;
+    // Which clips these are.
+    in property <string> left-name;
+    in property <string> right-name;
+    in property <bool> code;
+    // Stands in the place of the rows: nothing to compare, both the same, or still at work.
+    in property <string> sentence;
+    // Stands above the rows: the comparison is only rough.
+    in property <string> note;
+    in property <Help> lines;
+    in property <Help> previous;
+    in property <Help> next;
+
+    // "Change 2 of 5"
+    pure callback place(present: int, count: int) -> string;
+}
+
+component Name inherits Rectangle {
+    in property <string> sign;
+    in property <string> name;
+
+    QuietLabel {
+        accessible-role: none;
+        x: -16px;
+        width: 14px;
+        text: root.sign;
+    }
+
+    QuietLabel {
+        x: 0;
+        width: parent.width;
+        text: root.name;
+    }
+}
+
+export component CompareScreen inherits Rectangle {
+    // Narrower than this, a line of prose breaks after every few words.
+    property <bool> beside: root.width >= 640px;
+    property <bool> has-rows: Compare.sentence.is-empty;
+    property <int> asked;
+
+    public function open() {
+        root.asked += 1;
+        scope.focus();
+    }
+
+    // Without the lines there is no other control, and without a focus no key gets to the window.
+    scope := FocusScope { focus-on-tab-navigation: !root.has-rows; }
+
+    changed has-rows => {
+        if !root.has-rows {
+            scope.focus();
+        }
+    }
+
+    if !root.has-rows: Label {
+        x: Theme.edge;
+        y: 2 * Theme.gap;
+        width: parent.width - self.x - 2 * Theme.gap;
+        height: self.preferred-height;
+        text: Compare.sentence;
+        wrap: word-wrap;
+        accessible-live-region: polite;
+    }
+
+    if root.has-rows: VerticalLayout {
+        Rectangle {
+            height: Theme.row + Theme.gap;
+
+            left := Name {
+                x: Theme.edge;
+                width: right.x - self.x - 3 * Theme.gap;
+                sign: "\u{2212}";
+                name: Compare.left-name;
+            }
+
+            right := Name {
+                x: root.beside ? lines.right-start : (parent.width + Theme.edge) / 2;
+                width: parent.width - self.x - 2 * Theme.gap;
+                sign: "+";
+                name: Compare.right-name;
+            }
+        }
+
+        if !Compare.note.is-empty: HorizontalLayout {
+            // The words begin at the edge.
+            padding-left: Theme.edge - Theme.gap;
+            padding-right: 2 * Theme.gap;
+            padding-bottom: Theme.gap;
+
+            Notice {
+                text: Compare.note;
+                fresh: true;
+            }
+        }
+
+        lines := Changes {
+            property <int> asked: root.asked;
+
+            vertical-stretch: 1;
+            help: Compare.lines;
+            rows: Compare.rows;
+            changes: Compare.changes;
+            present <=> Compare.present;
+            code: Compare.code;
+            beside: root.beside;
+            init => { self.focus(); }
+            changed asked => { self.focus(); }
+        }
+
+        HorizontalLayout {
+            padding-left: Theme.edge;
+            padding-right: 2 * Theme.gap;
+            padding-top: 4px;
+            padding-bottom: 6px;
+            spacing: Theme.gap;
+
+            QuietLabel {
+                horizontal-stretch: 1;
+                text: Compare.place(Compare.present, Compare.changes.length);
+                accessible-label: lines.said.is-empty ? self.text : self.text + ". " + lines.said;
+                accessible-live-region: polite;
+            }
+
+            Button {
+                horizontal-stretch: 0;
+                help: Compare.previous;
+                chosen => { lines.go(-1); }
+            }
+
+            Button {
+                horizontal-stretch: 0;
+                help: Compare.next;
+                chosen => { lines.go(1); }
+            }
+        }
+    }
+}

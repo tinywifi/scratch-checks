@@ -1,0 +1,5 @@
+version = 1
+based-on = "light"
+line = "#00000008"
+mark = "#aaaaaa"
+marked = "#aaaaaa"

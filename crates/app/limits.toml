@@ -1,0 +1,5 @@
+max_clips = 1000
+max_age_days = 0
+max_history_mb = 0
+kind_limits = { image = 0, files = 0, other = 0 }
+scheduled_backup = { every = "off", folder = "", keep = 5 }

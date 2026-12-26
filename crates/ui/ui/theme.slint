@@ -1,0 +1,191 @@
+import { Palette } from "std-widgets.slint";
+
+export enum LookName { sheet, menu, workbench, glide, still, inset }
+
+export struct FileColours {
+    active: bool, dark: bool,
+    surface: color, text: color, quiet: color, line: color, mark: color,
+    hover: color, marked: color, found: color, found-on-marked: color,
+    accent: color, on-accent: color, control-line: color, focus: color, danger: color,
+}
+
+struct LookStyle {
+    list: color, sheet: color, text: color, quiet: color, line: color,
+    hover: color, marked: color, accent: color, on-accent: color, match: color, danger: color,
+    tint: color, tint-ink: color, match-ink: color, fine: color,
+    space: length, row: length, row-radius: length, field-radius: length,
+    small: length, body: length, title: length,
+}
+
+export global Theme {
+    in property <LookName> look: LookName.sheet;
+    in property <FileColours> file;
+    // Slint caches this binding across rows and paints, including system light/dark changes.
+    in property <color> dye;
+    pure callback resolve-dye(color, bool, color, color, color, color, color) -> { edge: color, fine: color, ink: color, swap: bool };
+    out property <bool> dyed: !custom && !hc && dye != transparent;
+    property <{ edge: color, fine: color, ink: color, swap: bool }> resolved:
+        resolve-dye(dye, dark, sheet, list, hover, marked,
+            look == LookName.sheet ? (dark ? #364353 : #f1f5f9) : sheet);
+    out property <bool> swap-enter: dyed && resolved.swap;
+    // Workbench keeps the gold and navy pair, reversing it on light cloth.
+    out property <color> enter-fill: hc || custom ? on-accent : swap-enter ? on-match : match;
+    out property <color> enter-ink: hc || custom ? accent : swap-enter ? match : on-match;
+    in property <bool> hc;
+    in property <float> scale: 1;
+    in property <color> window-ground: #000;
+    in property <color> window-ink: #fff;
+    in property <color> highlight: #ffff00;
+    in property <color> highlight-ink: #000;
+    in property <color> ring: #00ffff;
+    property <bool> custom: file.active && !hc;
+    property <bool> menu: look == LookName.menu;
+    property <bool> workbench: look == LookName.workbench;
+
+    // Unknown follows the system. Setting it on Palette instead would cut that off for good.
+    in property <ColorScheme> wanted: ColorScheme.unknown;
+    out property <bool> dark: custom ? file.dark : (root.wanted == ColorScheme.unknown ? Palette.color-scheme : root.wanted) == ColorScheme.dark;
+
+    property <LookStyle> style:
+        look == LookName.sheet ? {
+            list: dark ? #171d25 : #f0f3f6, sheet: dark ? #28313c : #ffffff,
+            text: dark ? #f4f8fc : #16283a, quiet: dark ? #c1cfdd : #44576a,
+            line: dark ? #9eb2c6 : #687b8c, hover: dark ? #303b49 : #dae3ec,
+            marked: dark ? #202c38 : #e2e9f0, accent: dark ? #8ed0ff : #00569f,
+            on-accent: dark ? #000000 : #ffffff, match: dark ? #185178 : #ffe298,
+            danger: dark ? #ffaaa9 : #a1172b,
+            tint: transparent, tint-ink: transparent, match-ink: transparent, fine: transparent,
+            space: 8px, row: 36px, row-radius: 8px, field-radius: 5px,
+            small: 13px, body: 14px, title: 24px,
+        } :
+        look == LookName.menu ? {
+            list: dark ? #2e3d35 : #d5decf, sheet: dark ? #222e28 : #e9eee4,
+            text: dark ? #e6ece3 : #1d241f, quiet: dark ? #aebbb0 : #515d54,
+            line: dark ? #a2baa7 : #647063, hover: dark ? #3a4a42 : #d6e1d6,
+            marked: dark ? #2e3d35 : #d5decf, accent: dark ? #a01a57 : #96134f,
+            on-accent: #ffffff, match: dark ? #435c30 : #bfd0a8,
+            danger: dark ? #ffb8a8 : #8b1a10,
+            tint: transparent, tint-ink: transparent, match-ink: transparent, fine: dark ? #f7acc9 : transparent,
+            space: 7px, row: 36px, row-radius: 0px, field-radius: 2px,
+            small: 13px, body: 14px, title: 20px,
+        } :
+        look == LookName.workbench ? {
+            list: dark ? #221d2a : #e2d8dc, sheet: dark ? #26313f : #faf9fa,
+            text: dark ? #f3eddf : #14202b, quiet: dark ? #aeb6c3 : #5a5560,
+            line: dark ? #a3b6cc : #627388, hover: dark ? #394456 : #dae6f2,
+            marked: dark ? #34485e : #d6e1ed, accent: dark ? #3f6080 : #48698a,
+            on-accent: dark ? #f6f1e6 : #ffffff, match: #ffd369,
+            danger: dark ? #ffb3ae : #9d1e38,
+            tint: transparent, tint-ink: transparent, match-ink: #14202b, fine: dark ? #ffd369 : #285a8b,
+            space: 6px, row: 30px, row-radius: 5px, field-radius: 3px,
+            small: 12.5px, body: 13px, title: 20px,
+        } :
+        look == LookName.glide ? {
+            list: dark ? #29323e : #f3f6fa, sheet: dark ? #202731 : #ffffff,
+            text: dark ? #eff4fb : #182538, quiet: dark ? #adbdcf : #536478,
+            line: dark ? #9eb2c6 : #66788c, hover: dark ? #354150 : #eaf0f7,
+            marked: dark ? #2e4057 : #e9f2ff, accent: dark ? #aed2ff : #1756a7,
+            on-accent: dark ? #172a43 : #ffffff, match: dark ? #aed2ff : #aacffe,
+            danger: dark ? #ffaaa9 : #a1172b,
+            tint: dark ? #304969 : #e1eeff, tint-ink: dark ? #fff : #103768,
+            match-ink: dark ? #172a43 : #103768, fine: transparent,
+            space: 8px, row: 36px, row-radius: 8px, field-radius: 5px,
+            small: 13px, body: 14px, title: 24px,
+        } :
+        look == LookName.still ? {
+            list: dark ? #313137 : #f2eff7, sheet: dark ? #242429 : #fcfbfe,
+            text: dark ? #f8f6fa : #272334, quiet: dark ? #cdcad7 : #605b70,
+            line: dark ? #91899f : #837992, hover: dark ? #3c3b43 : #eceaf0,
+            marked: dark ? #37353f : #eae7f0, accent: dark ? #e2d3ff : #64399d,
+            on-accent: dark ? #35244e : #ffffff, match: #ffe295,
+            danger: dark ? #ffada8 : #932333,
+            tint: dark ? #503b72 : #ece2fc, tint-ink: transparent, match-ink: #252318, fine: transparent,
+            space: 8px, row: 36px, row-radius: 9px, field-radius: 8px,
+            small: 13px, body: 14px, title: 22px,
+        } :
+        {
+            list: dark ? #30332f : #eeefeb, sheet: dark ? #252725 : #fafaf8,
+            text: dark ? #f2f3ef : #252724, quiet: dark ? #b6bab3 : #636460,
+            line: dark ? #969b92 : #73766f, hover: dark ? #393d38 : #e5e7e1,
+            marked: dark ? #363a35 : #e2e5df, accent: dark ? #dee2da : #30332f,
+            on-accent: dark ? #1f221e : #ffffff, match: dark ? #495146 : #d4d9cd,
+            danger: dark ? #ffb8a8 : #8b1a10,
+            tint: transparent, tint-ink: transparent, match-ink: transparent, fine: transparent,
+            space: 7px, row: 31px, row-radius: 5px, field-radius: 4px,
+            small: 12.5px, body: 14px, title: 20px,
+        };
+
+    out property <color> list: hc ? window-ground : custom ? file.surface : style.list;
+    out property <color> sheet: hc ? window-ground : custom ? file.surface : style.sheet;
+    out property <color> text: hc ? window-ink : custom ? file.text : style.text;
+    out property <color> quiet: hc ? window-ink : custom ? file.quiet : style.quiet;
+    out property <color> line: hc ? window-ink : custom ? file.line : style.line;
+    out property <color> hover: hc ? window-ground : custom ? file.hover : style.hover;
+    out property <color> marked: hc ? window-ground : custom ? file.marked : style.marked;
+    out property <color> original: style.accent;
+    out property <color> accent: hc ? highlight : custom ? file.accent : dyed ? dye : style.accent;
+    out property <color> on-accent: hc ? highlight-ink : custom ? file.on-accent : dyed ? resolved.ink : style.on-accent;
+    out property <color> match: hc ? window-ink : custom ? file.found : style.match;
+    out property <color> danger: hc ? window-ink : custom ? file.danger : style.danger;
+    out property <color> native-danger: style.danger;
+    out property <color> control-line: custom ? file.control-line : line;
+    out property <color> mark: custom ? file.mark : control-line;
+    out property <color> focus: hc ? ring : custom ? file.focus : dyed ? resolved.fine
+        : style.fine == transparent ? accent : style.fine;
+    out property <bool> bookmark: !custom && !hc && (look == LookName.sheet || (!dyed && (look == LookName.glide || look == LookName.still)));
+    out property <bool> outline: dyed ? resolved.edge != accent : !custom && !hc && dark && (menu || workbench);
+    out property <length> accent-border: outline ? 2px : 0px;
+    out property <color> outline-ink: dyed ? resolved.edge : outline ? on-accent : accent;
+    out property <color> selected: !bookmark ? accent : style.tint == transparent ? sheet : style.tint;
+    out property <color> on-selected: !bookmark ? on-accent : style.tint-ink == transparent ? text : style.tint-ink;
+    out property <color> on-match: hc ? window-ground : custom || style.match-ink == transparent ? text : style.match-ink;
+    out property <color> caret: bookmark ? focus : text;
+    out property <color> digit: menu ? focus : text;
+    out property <color> knot: menu ? digit : text;
+
+    // Older rows draw matches with their existing ink.
+    out property <color> surface: sheet;
+    out property <color> wrong: danger;
+    out property <color> refused: hc || custom ? marked : dark ? #6b2a30 : #f4c3c3;
+    // Use the known legible ink as an underline when there is no separate match pair.
+    out property <bool> underline-on-accent: hc || custom;
+    out property <color> found: hc ? text : !custom && dark && (workbench || look == LookName.glide || look == LookName.still) ? marked : match;
+    out property <color> found-on-marked: custom ? file.found-on-marked : found;
+    out property <color> found-on-accent: underline-on-accent ? on-accent
+        : accent.mix(on-accent.to-hsv().value > 0.5 ? #000000 : #ffffff, 70%);
+    out property <int> on-accent-weight: dark && !menu && !workbench ? 400 : 600;
+
+    // Existing layouts use one space and reserve rail for the scroll mark.
+    out property <length> gap: space;
+    out property <length> radius: field-radius;
+    out property <length> space: style.space;
+    out property <length> row: style.row * scale;
+    out property <length> row-radius: style.row-radius;
+    out property <length> field-radius: style.field-radius;
+    out property <length> small: style.small * scale;
+    out property <length> body: style.body * scale;
+    out property <length> title: style.title * scale;
+    out property <length> double-gap: 2 * space;
+    out property <length> inset: 3 * space;
+    out property <length> margin: 4 * space;
+    out property <length> section-rail: 14 * body;
+    out property <length> short-field: 8 * body;
+    out property <length> stroke: 1px;
+
+    // The strip at the right of the list that the scroll mark has to itself.
+    out property <length> rail: 14px;
+    // Search text, clips and footer all start here. Ages hang to the left.
+    out property <length> edge: 56px;
+
+    // Consolas is narrower and shorter than the others at the same size.
+    out property <length> code: Platform.os == OperatingSystemType.windows ? 13px : 12px;
+    out property <string> code-font: Platform.os == OperatingSystemType.windows ? "Consolas"
+        : Platform.os == OperatingSystemType.macos ? "Menlo"
+        : "DejaVu Sans Mono";
+
+    private property <bool> sheet-inks: look == LookName.sheet && !hc && !custom;
+    out property <color> code-ink: !sheet-inks ? text : dark ? #ccbbff : #60459b;
+    out property <color> file-ink: !sheet-inks ? text : dark ? #f7c985 : #895510;
+    out property <color> bow: !sheet-inks ? text : dyed ? focus.mix(sheet, 70%) : dark ? #81b5db : #7295b4;
+    out property <color> bow-middle: !sheet-inks ? text : dyed ? focus : dark ? #bedef5 : #355f84;
+}

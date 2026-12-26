@@ -1,0 +1,1185 @@
+import { Theme } from "theme.slint";
+import { Describe, Described, Help } from "describe.slint";
+import { Button, Calm, Keys, Label, Link, Notice, Press, QuietLabel, Switch } from "parts.slint";
+import { Fade, ScrollMark } from "list.slint";
+
+export global Passwords {
+    out property <int> wipes;
+    // A password field has the focus, so the app turns the input method off. Slint turned it on just
+    // before, as for every field, and would show the letters in the window of the input method.
+    callback entered();
+
+    // Empties every password field in the window. A window that only hides would keep what was typed.
+    public function wipe() {
+        self.wipes += 1;
+    }
+}
+
+// Shows the password until the next click, but not for longer than it takes to read it.
+component Peek inherits Described {
+    // The name of the field. A page can have two of these words.
+    in property <string> field;
+    in-out property <bool> on;
+    callback turned();
+
+    names-itself: true;
+    focused: scope.has-focus;
+    forward-focus: scope;
+    clicked => { root.turn(); }
+
+    accessible-role: button;
+    accessible-label: root.help.label + ", " + root.field;
+    accessible-description: root.spoken;
+    accessible-checkable: true;
+    accessible-checked: root.on;
+    accessible-action-default => { root.turn(); }
+
+    function turn() {
+        root.on = !root.on;
+        root.turned();
+    }
+
+    Timer {
+        interval: 15s;
+        running: root.on;
+        triggered => { root.on = false; }
+    }
+
+    Rectangle {
+        border-radius: Theme.radius;
+        border-width: root.focused ? 2px : 0;
+        border-color: Theme.focus;
+    }
+
+    scope := FocusScope {
+        focus-on-click: false;
+        key-pressed(event) => {
+            if !Keys.press(event) {
+                return reject;
+            }
+            if !event.repeat {
+                Describe.close();
+                root.turn();
+            }
+            return accept;
+        }
+    }
+
+    HorizontalLayout {
+        padding-left: Theme.gap;
+        padding-right: Theme.gap;
+
+        QuietLabel {
+            accessible-role: none;
+            text: root.help.label;
+            color: root.pointed || root.on ? Theme.text : Theme.quiet;
+        }
+    }
+}
+
+// A field that shows dots. What is typed goes into it and comes out through `text` alone: nothing can
+// be copied, and a screen reader hears neither the letters nor how many there are.
+//
+// Pass `text` on, then call `wipe`. Slint does not overwrite the memory, neither here nor for a
+// callback, so keep no copy in a property.
+export component Password inherits Rectangle {
+    in property <Help> help;
+    // The word that shows what was typed. No label: no word.
+    in property <Help> show;
+    // Shown together with another field, which has the word.
+    in property <bool> also-shown;
+    // That other field has the focus, so the text stays shown here.
+    in property <bool> nearby;
+    // Room in place of the word, so that both fields stand under each other.
+    in property <length> spare;
+    // Says that the password is being checked. Until it is empty again, Enter does nothing.
+    in property <string> busy;
+    // What was typed is on its way, so it stays as it is.
+    in property <bool> locked;
+    // What is kept free for the sentence under the field, so that nothing below it moves.
+    in property <length> room;
+    in-out property <string> text <=> input.text;
+    out property <bool> shown: peek.on || root.also-shown;
+    out property <bool> has-focus: input.has-focus;
+    out property <length> beside: root.show.label.is-empty ? root.spare : peek.preferred-width;
+    // Enter.
+    callback accepted();
+    callback edited();
+
+    property <string> why;
+    // The focus came with the refusal, so a screen reader reads the reason with the field.
+    property <bool> arrived;
+    // Edited while it was being checked, so it is not the one that the answer is about.
+    property <bool> changed-since;
+    property <int> wipes: Passwords.wipes;
+    property <bool> here: input.has-focus || peek.focused || root.nearby;
+    property <length> beneath: Describe.in-place && !root.help.description.is-empty ? Theme.gap : 0;
+    property <length> wide: (root.width / 2).clamp(180px, 360px) - root.beside;
+
+    min-width: 0;
+    preferred-width: 0;
+    horizontal-stretch: 1;
+    vertical-stretch: 0;
+    min-height: rows.preferred-height;
+    preferred-height: rows.preferred-height;
+    forward-focus: input;
+
+    // Says why the text was not taken, and marks it, so that typing replaces it.
+    public function refuse(why: string) {
+        root.arrived = !input.has-focus;
+        root.why = why;
+        input.focus();
+        if !root.changed-since {
+            input.select-all();
+        }
+    }
+
+    public function wipe() {
+        input.text = "";
+        root.why = "";
+        root.hide();
+    }
+
+    public function hide() {
+        peek.on = false;
+    }
+
+    changed wipes => { root.wipe(); }
+    changed has-focus => {
+        if self.has-focus {
+            Passwords.entered();
+        }
+    }
+    changed here => {
+        if !root.here {
+            root.hide();
+        }
+    }
+    changed busy => {
+        if !root.busy.is-empty {
+            root.why = "";
+            root.changed-since = false;
+            root.hide();
+        }
+    }
+
+    field := Described {
+        x: 0;
+        width: parent.width - root.beside;
+        help: root.help;
+        names-itself: true;
+        describes-itself: Describe.in-place;
+        focused: input.has-focus;
+        clicked => { input.focus(); }
+
+        accessible-role: text-input;
+        accessible-label: root.help.label;
+        accessible-description: self.spoken + (root.why.is-empty ? "" : " " + root.why);
+        accessible-read-only: root.locked;
+        accessible-action-set-value(text) => {
+            if !root.locked {
+                input.text = text;
+                root.typed();
+            }
+        }
+
+        // Slint tells a screen reader the dots of the first text field in here, which gives away how
+        // long the password is. So the first one is always empty.
+        TextInput {
+            width: 0;
+            height: 0;
+            enabled: false;
+            input-type: password;
+            accessible-role: none;
+        }
+
+        // Around what is there, and not around the room that is only kept free.
+        Rectangle {
+            y: 0;
+            height: rows.preferred-height - root.beneath - max(0px, root.room - said.preferred-height);
+            border-radius: Theme.radius;
+            border-width: field.focused ? 2px : 0;
+            border-color: Theme.focus;
+            background: field.pointed ? Theme.hover : Theme.surface;
+        }
+
+        rows := VerticalLayout {
+            x: 0;
+            y: 0;
+            width: field.width;
+            padding-bottom: root.beneath;
+
+            HorizontalLayout {
+                padding: 4px;
+                padding-left: Theme.gap;
+                padding-right: Theme.gap;
+                spacing: 2 * Theme.gap;
+
+                Label {
+                    accessible-role: none;
+                    horizontal-stretch: 1;
+                    text: root.help.label;
+                    wrap: word-wrap;
+                }
+
+                Rectangle {
+                    width: root.wide;
+                    height: max(20px, letters.preferred-height);
+
+                    if !root.why.is-empty: Rectangle {
+                        x: -4px;
+                        width: parent.width + 8px;
+                        border-radius: Theme.radius;
+                        background: Theme.refused;
+                    }
+
+                    dots := Rectangle {
+                        y: 0;
+                        height: Theme.body + 7px;
+                        clip: true;
+
+                        input := TextInput {
+                            property <length> slid;
+
+                            x: self.slid.clamp(parent.width - self.width, 0);
+                            width: max(parent.width, self.preferred-width + self.text-cursor-width);
+                            height: parent.height;
+                            input-type: password;
+                            read-only: root.locked;
+                            accessible-role: none;
+                            color: root.shown ? transparent : Theme.text;
+                            font-size: Theme.body;
+                            text-cursor-width: 2px;
+                            selection-background-color: root.shown ? transparent : Theme.accent;
+                            selection-foreground-color: root.shown ? transparent : Theme.on-accent;
+                            vertical-alignment: center;
+
+                            cursor-position-changed(at) => {
+                                self.slid = self.slid.clamp(-at.x, dots.width - self.text-cursor-width - at.x);
+                            }
+                            edited => { root.typed(); }
+                            accepted => {
+                                if root.busy.is-empty {
+                                    root.accepted();
+                                }
+                            }
+                            key-pressed(event) => {
+                                // One that was already down when the field appeared, or is held.
+                                if event.text == Key.Return && event.repeat {
+                                    return accept;
+                                }
+                                // Undo and redo. They would bring back what was wiped: Slint forgets the
+                                // steps only if there is a text to take away.
+                                let letter = event.text.to-lowercase();
+                                let held = event.modifiers.control || event.modifiers.meta;
+                                return held && (letter == "z" || letter == "y") ? accept : reject;
+                            }
+                        }
+
+                        // Slint turns the input method on again with every click that reaches the text.
+                        Press {
+                            mouse-cursor: MouseCursor.text;
+                            went-down => { input.focus(); }
+                        }
+                    }
+
+                    // Beside the field and not in it, or it could be copied from there. All of it is in
+                    // sight, however long it is.
+                    letters := VerticalLayout {
+                        x: 0;
+                        y: 0;
+                        width: parent.width;
+                        height: parent.height;
+                        padding-top: 2px;
+                        padding-bottom: 2px;
+
+                        if root.shown: Text {
+                            accessible-role: none;
+                            text: input.text;
+                            color: Theme.text;
+                            // Tells l from 1 and O from 0.
+                            font-family: Theme.code-font;
+                            font-size: Theme.code;
+                            vertical-alignment: center;
+                            wrap: char-wrap;
+                        }
+                    }
+
+                    if root.why.is-empty: Rectangle {
+                        y: parent.height - self.height;
+                        height: 1px;
+                        background: Theme.mark;
+                    }
+                }
+            }
+
+            if Describe.in-place && !root.help.description.is-empty: HorizontalLayout {
+                padding: Theme.gap;
+                padding-top: 0;
+
+                QuietLabel {
+                    accessible-role: none;
+                    text: Describe.text(root.help);
+                    wrap: word-wrap;
+                }
+            }
+
+            VerticalLayout {
+                min-height: root.room;
+                alignment: start;
+
+                said := HorizontalLayout {
+                    alignment: end;
+                    padding-left: Theme.gap;
+                    padding-right: Theme.gap;
+
+                    if !root.why.is-empty || !root.busy.is-empty: QuietLabel {
+                        width: root.wide;
+                        height: self.preferred-height + 6px;
+                        vertical-alignment: top;
+                        text: root.why.is-empty ? root.busy : root.why;
+                        color: root.why.is-empty ? Theme.quiet : Theme.wrong;
+                        wrap: word-wrap;
+                        accessible-live-region: root.arrived && !root.why.is-empty ? off : polite;
+                    }
+                }
+            }
+        }
+    }
+
+    peek := Peek {
+        x: parent.width - self.width;
+        y: 0;
+        width: root.beside;
+        height: Theme.row;
+        visible: !root.show.label.is-empty;
+        help: root.show;
+        field: root.help.label;
+        turned => {
+            // When the focus leaves, the text is hidden again.
+            if !root.here {
+                input.focus();
+            }
+        }
+    }
+
+    function typed() {
+        root.why = "";
+        root.changed-since = !root.busy.is-empty;
+        root.hide();
+        root.edited();
+    }
+}
+
+export enum UnlockPage { locked, shut, readable, aside, home, key-lost, on, change, off, running, message }
+
+export global Unlock {
+    in property <UnlockPage> page;
+
+    // Something to know besides what the page is for, such as a readable copy that is still there.
+    in property <string> notice;
+    // What the page says, one paragraph each.
+    in property <[string]> lines;
+    // The first of them says what went wrong.
+    in property <bool> failed;
+    // What else can be done, such as deleting the readable backups after encrypting. No label: nothing.
+    in property <Help> more-help;
+    in property <Help> back-help;
+    in property <Help> show-help;
+
+    // Something runs that a click must not overtake. The page stays, also in a window that hides.
+    out property <bool> checking;
+    out property <string> wrong;
+    in property <string> checking-words;
+    in property <string> empty-words;
+
+    // The history waits for its password.
+    in property <Help> password-help;
+    in property <Help> unlock-help;
+    in property <Help> forgot-help;
+
+    // Touch ID or Windows Hello in place of the password. No label: not here, or not turned on.
+    in property <Help> use-presence-help;
+    // The system asks for the person. Fill the page first and set this back to false afterwards, also
+    // when nobody waits for the answer any more.
+    in property <bool> asking;
+    // Stands for the first line meanwhile. Empty on a page that has nothing to do with it.
+    in property <string> waiting-words;
+
+    // No password helps, or the history is gone. No label: this one cannot be done here.
+    in property <Help> again-help;
+    in property <Help> folder-help;
+    // To go on with the readable copy that a change has left.
+    in property <Help> use-copy-help;
+    // Fills that button in place of the one to try again.
+    in property <bool> copy-is-best;
+    // With this one there is nothing to keep, so a new history begins without the question.
+    in property <Help> backup-help;
+    in property <Help> aside-help;
+    // The question before a new history is started.
+    in property <Help> aside-yes-help;
+
+    // The history is encrypted and open.
+    in property <Help> login-help;
+    in property <bool> login-on;
+    // Why the last change of it did not work.
+    in property <string> login-problem;
+    in property <Help> presence-help;
+    in property <bool> presence-on;
+    in property <string> presence-problem;
+    in property <Help> change-help;
+    in property <Help> off-help;
+
+    // A new password.
+    in property <Help> new-help;
+    in property <Help> repeat-help;
+    in property <string> differ-words;
+    in property <string> forget-words;
+    in property <Help> encrypt-help;
+    // False if something else tells who it is.
+    in property <bool> old-needed: true;
+    in property <Help> old-help;
+    in property <Help> change-yes-help;
+    in property <Help> off-yes-help;
+
+    // Goes up when the frame asks for the focus.
+    in-out property <int> opens;
+
+    callback unlock(password: string);
+    callback use-presence();
+    callback again();
+    callback open-folder();
+    callback use-copy();
+    callback choose-backup();
+    // To record into a history that is not encrypted, although it was.
+    callback go-on();
+    // To the question, and yes to it.
+    callback ask-aside();
+    callback start-new();
+    callback login(on: bool);
+    callback presence(on: bool);
+    callback open(page: UnlockPage);
+    // Both answer why the new password cannot be one, or nothing if the work begins.
+    callback encrypt(password: string) -> string;
+    // The present one is empty if it is not needed, here and below.
+    callback change(present: string, new: string) -> string;
+    callback decrypt(password: string);
+    callback more();
+    callback back();
+
+    public function start-check() {
+        self.checking = true;
+    }
+
+    // Why the password was wrong. Empty: it was right, or it was about something else.
+    public function end-check(wrong: string) {
+        self.wrong = wrong;
+        self.checking = false;
+    }
+
+    // Before the window hides and before another screen comes.
+    public function leave() {
+        Passwords.wipe();
+    }
+
+    // For the frame's Esc. False if there is no page to step back to, so that the window closes.
+    public function escape() -> bool {
+        let first = self.page == UnlockPage.locked || self.page == UnlockPage.shut || self.page == UnlockPage.readable || self.page == UnlockPage.home || self.page == UnlockPage.key-lost;
+        // What the password was typed for goes on, so nobody may step back from it.
+        if !first && (self.checking || self.page == UnlockPage.running) {
+            return true;
+        }
+        Passwords.wipe();
+        if !first {
+            self.back();
+        }
+        return !first;
+    }
+}
+
+component Words inherits VerticalLayout {
+    in property <string> text;
+    in property <color> ink: Theme.text;
+
+    vertical-stretch: 0;
+    padding: Theme.gap;
+    padding-top: 4px;
+    padding-bottom: 4px;
+
+    Label {
+        text: root.text;
+        color: root.ink;
+        wrap: word-wrap;
+        // Nothing here takes the focus, so a screen reader would pass over it.
+        accessible-live-region: polite;
+    }
+}
+
+component Lines inherits VerticalLayout {
+    property <bool> waits: Unlock.asking && !Unlock.waiting-words.is-empty;
+
+    vertical-stretch: 0;
+    padding-bottom: Theme.gap / 2;
+
+    if !Unlock.notice.is-empty: VerticalLayout {
+        padding-bottom: Theme.gap / 2;
+
+        Notice {
+            text: Unlock.notice;
+            fresh: true;
+        }
+    }
+
+    for line[index] in Unlock.lines: Words {
+        text: root.waits && index == 0 ? Unlock.waiting-words : line;
+        ink: Unlock.failed && index == 0 && !root.waits ? Theme.wrong : Theme.text;
+    }
+}
+
+// The way back at the left end, and what the page is for at the right.
+component Buttons inherits HorizontalLayout {
+    vertical-stretch: 0;
+    padding: Theme.gap;
+    padding-bottom: 0;
+    spacing: Theme.gap;
+}
+
+component Gap inherits Rectangle {
+    horizontal-stretch: 1;
+}
+
+// A page that scrolls when the window is low, keeps the control in focus in sight, and says that it
+// goes on below.
+component Page inherits Rectangle {
+    // Puts the focus where the page starts, when it appears and when the frame asks again.
+    callback begin();
+
+    property <int> opens: Unlock.opens;
+    // Where `Describe.moves` stood after that.
+    property <int> began;
+    property <bool> begins;
+    property <bool> has-keys;
+    // What can move the control in focus out of sight: another one has it, it grows by the sentence
+    // about a wrong password, or something appears above it.
+    property <{ id: int, height: length, all: length }> at: {
+        id: Describe.subject.id,
+        height: Describe.subject.height,
+        all: view.content-height,
+    };
+
+    changed opens => { arrive.running = true; }
+    // The place of the control is up to date only in the next turn.
+    changed at => { later.running = true; }
+
+    arrive := Timer {
+        interval: 1ms;
+        running: true;
+        triggered => {
+            self.running = false;
+            root.has-keys = false;
+            root.begins = true;
+            root.begin();
+            later.restart();
+        }
+    }
+
+    later := Timer {
+        interval: 1ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            if root.begins {
+                root.begins = false;
+                root.began = Describe.moves;
+            }
+            if root.has-keys || Describe.moves != root.began {
+                root.keep-in-sight();
+            } else {
+                // The first sentence comes first, even if that leaves the control in focus below.
+                view.scroll-to({ x: 0, y: 0 }, ScrollBehavior.instant);
+            }
+        }
+    }
+
+    function keep-in-sight() {
+        if Describe.for-pointer || self.at.id == 0 {
+            return;
+        }
+        let top = Describe.subject.y - self.absolute-position.y;
+        // Clear of the fade.
+        let under = top + Describe.subject.height + Theme.gap - self.height;
+        if top < 0 {
+            root.scroll-by(top);
+        } else if under > 0 {
+            root.scroll-by(min(under, top));
+        }
+    }
+
+    // Slint is already on its way to the text of the field, and would go that way on top of this one.
+    function scroll-by(distance: length) {
+        view.scroll-to({ x: 0, y: distance - view.content-y }, ScrollBehavior.instant);
+    }
+
+    FocusScope {
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+        capture-key-pressed(event) => {
+            // One that is held began on the page before.
+            if !event.repeat {
+                root.has-keys = true;
+                later.running = true;
+            }
+            return reject;
+        }
+
+        view := Flickable {
+            mouse-drag-pan-enabled: false;
+            content-width: self.width;
+            content-height: max(self.height, body.preferred-height);
+
+            body := VerticalLayout {
+                // The parts begin a gap before their text.
+                x: Theme.edge - Theme.gap;
+                width: view.width - self.x - Theme.rail;
+                alignment: start;
+                padding-top: Theme.gap;
+                padding-bottom: Theme.gap;
+
+                @children
+            }
+        }
+    }
+
+    Fade {
+        content: view.content-height;
+        offset: view.content-y;
+        spare: Theme.gap;
+    }
+
+    ScrollMark {
+        view: view.height;
+        content: view.content-height;
+        offset <=> view.content-y;
+        spare: Theme.gap;
+        inset: 3px;
+    }
+}
+
+// The password of today. Rust says if it is right.
+component Present inherits Password {
+    property <bool> checking: Unlock.checking;
+
+    show: Unlock.show-help;
+    busy: Unlock.checking ? Unlock.checking-words : "";
+    changed checking => {
+        if !self.checking && !Unlock.wrong.is-empty {
+            self.refuse(Unlock.wrong);
+        }
+    }
+
+    public function ready() -> bool {
+        if Unlock.checking {
+            return false;
+        }
+        if self.text.is-empty {
+            self.refuse(Unlock.empty-words);
+            return false;
+        }
+        return true;
+    }
+}
+
+component NewPassword inherits VerticalLayout {
+    in-out property <string> text <=> first.text;
+    callback accepted();
+
+    property <bool> checking: Unlock.checking;
+    property <bool> locked: Unlock.checking || Unlock.asking;
+
+    forward-focus: first;
+    changed checking => { first.hide(); }
+
+    public function refuse(why: string) {
+        first.refuse(why);
+    }
+
+    public function ready() -> bool {
+        if root.checking {
+            return false;
+        }
+        if first.text.is-empty {
+            first.refuse(Unlock.empty-words);
+            return false;
+        }
+        if first.text != repeat.text {
+            repeat.refuse(Unlock.differ-words);
+            return false;
+        }
+        return true;
+    }
+
+    // Before the fields, because Enter in the second one begins the work.
+    Words { text: Unlock.forget-words; }
+
+    first := Password {
+        help: Unlock.new-help;
+        show: Unlock.show-help;
+        nearby: repeat.has-focus;
+        locked: root.locked;
+        accepted => { repeat.focus(); }
+    }
+
+    repeat := Password {
+        help: Unlock.repeat-help;
+        also-shown: first.shown;
+        spare: first.beside;
+        locked: root.locked;
+        // If there is a field for the present password, that one says it.
+        busy: root.checking && !Unlock.old-needed ? Unlock.checking-words : "";
+        edited => { first.hide(); }
+        accepted => { root.accepted(); }
+    }
+}
+
+component Locked inherits Page {
+    function send() {
+        if password.ready() {
+            Unlock.unlock(password.text);
+        }
+    }
+
+    property <bool> asking: Unlock.asking;
+
+    begin => { password.focus(); }
+    // The password counts also while the system asks, and it is the way on when that fails.
+    changed asking => { password.focus(); }
+
+    Lines { }
+
+    if !Unlock.folder-help.label.is-empty || !Unlock.again-help.label.is-empty || !Unlock.use-presence-help.label.is-empty: Buttons {
+        alignment: start;
+        padding-top: 0;
+        padding-bottom: Theme.gap;
+
+        if !Unlock.folder-help.label.is-empty: Button {
+            help: Unlock.folder-help;
+            chosen => { Unlock.open-folder(); }
+        }
+
+        if !Unlock.again-help.label.is-empty: Button {
+            help: Unlock.again-help;
+            locked: Unlock.checking;
+            chosen => { Unlock.again(); }
+        }
+
+        if !Unlock.use-presence-help.label.is-empty: Button {
+            help: Unlock.use-presence-help;
+            locked: Unlock.checking || Unlock.asking;
+            chosen => { Unlock.use-presence(); }
+        }
+    }
+
+    password := Present {
+        help: Unlock.password-help;
+        room: Theme.row + Theme.gap;
+        accepted => { root.send(); }
+    }
+
+    Buttons {
+        Button {
+            help: Unlock.forgot-help;
+            locked: Unlock.checking;
+            chosen => { Unlock.ask-aside(); }
+        }
+
+        Gap { }
+
+        Button {
+            help: Unlock.unlock-help;
+            primary: true;
+            locked: Unlock.checking;
+            chosen => { root.send(); }
+        }
+    }
+}
+
+component Shut inherits Page {
+    property <bool> has-copy: !Unlock.use-copy-help.label.is-empty;
+
+    // Not the button for the copy: Enter out of habit would leave a history that is not encrypted.
+    begin => { again.focus(); }
+    // The button that had the focus is gone if the copy was of no use.
+    changed has-copy => { root.begin(); }
+
+    Lines { }
+
+    if root.has-copy: Buttons {
+        alignment: start;
+        padding-top: 0;
+        padding-bottom: Theme.gap;
+
+        Button {
+            help: Unlock.use-copy-help;
+            primary: Unlock.copy-is-best;
+            locked: Unlock.checking;
+            chosen => { Unlock.use-copy(); }
+        }
+    }
+
+    Buttons {
+        if !Unlock.folder-help.label.is-empty: Button {
+            help: Unlock.folder-help;
+            chosen => { Unlock.open-folder(); }
+        }
+
+        if !Unlock.backup-help.label.is-empty: Button {
+            help: Unlock.backup-help;
+            locked: Unlock.checking;
+            chosen => { Unlock.choose-backup(); }
+        }
+
+        if !Unlock.backup-help.label.is-empty: Button {
+            help: Unlock.aside-yes-help;
+            locked: Unlock.checking;
+            chosen => { Unlock.start-new(); }
+        }
+
+        if !Unlock.aside-help.label.is-empty: Button {
+            help: Unlock.aside-help;
+            locked: Unlock.checking;
+            chosen => { Unlock.ask-aside(); }
+        }
+
+        Gap { }
+
+        again := Button {
+            help: Unlock.again-help;
+            primary: !Unlock.copy-is-best;
+            locked: Unlock.checking;
+            chosen => { Unlock.again(); }
+        }
+    }
+}
+
+// Two ways on and none back.
+component Choice inherits Page {
+    // Whether Enter does nothing yet that cannot be taken back.
+    in property <bool> harmless;
+    callback chosen-first();
+    callback chosen-second();
+
+    begin => {
+        if self.harmless {
+            second.focus();
+        } else {
+            first.focus();
+        }
+    }
+
+    Lines { }
+
+    Buttons {
+        first := Button {
+            help: Unlock.back-help;
+            locked: Unlock.checking;
+            chosen => { root.chosen-first(); }
+        }
+
+        if !Unlock.again-help.label.is-empty: Button {
+            help: Unlock.again-help;
+            locked: Unlock.checking;
+            chosen => { Unlock.again(); }
+        }
+
+        Gap { }
+
+        second := Button {
+            help: Unlock.more-help;
+            primary: true;
+            locked: Unlock.checking;
+            chosen => { root.chosen-second(); }
+        }
+    }
+}
+
+component Aside inherits Page {
+    begin => { back.focus(); }
+
+    Lines { }
+
+    Buttons {
+        back := Button {
+            help: Unlock.back-help;
+            locked: Unlock.checking;
+            chosen => { Unlock.back(); }
+        }
+
+        Gap { }
+
+        Button {
+            help: Unlock.aside-yes-help;
+            locked: Unlock.checking;
+            chosen => { Unlock.start-new(); }
+        }
+    }
+}
+
+component Home inherits Page {
+    property <bool> busy: Unlock.checking || Unlock.asking;
+
+    begin => { login.focus(); }
+
+    Lines { }
+
+    login := Switch {
+        help: Unlock.login-help;
+        on: Unlock.login-on;
+        held: Unlock.login-problem;
+        locked: root.busy;
+        edited(on) => { Unlock.login(on); }
+    }
+
+    if !Unlock.presence-help.label.is-empty: Switch {
+        help: Unlock.presence-help;
+        on: Unlock.presence-on;
+        held: Unlock.presence-problem;
+        locked: root.busy;
+        edited(on) => { Unlock.presence(on); }
+    }
+
+    Link {
+        help: Unlock.change-help;
+        locked: root.busy;
+        opened => { Unlock.open(UnlockPage.change); }
+    }
+
+    Link {
+        help: Unlock.off-help;
+        locked: root.busy;
+        opened => { Unlock.open(UnlockPage.off); }
+    }
+}
+
+component On inherits Page {
+    function send() {
+        if password.ready() {
+            let why = Unlock.encrypt(password.text);
+            if why.is-empty {
+                Passwords.wipe();
+            } else {
+                password.refuse(why);
+            }
+        }
+    }
+
+    begin => { password.focus(); }
+
+    Lines { }
+
+    password := NewPassword { accepted => { root.send(); } }
+
+    Buttons {
+        Button {
+            help: Unlock.back-help;
+            chosen => { Unlock.back(); }
+        }
+
+        Gap { }
+
+        Button {
+            help: Unlock.encrypt-help;
+            primary: true;
+            chosen => { root.send(); }
+        }
+    }
+}
+
+component Change inherits Page {
+    property <bool> asking: Unlock.asking;
+
+    function send() {
+        if !root.asking && (!Unlock.old-needed || present.ready()) && password.ready() {
+            let why = Unlock.change(Unlock.old-needed ? present.text : "", password.text);
+            if !why.is-empty {
+                password.refuse(why);
+            }
+        }
+    }
+
+    begin => {
+        if Unlock.old-needed {
+            present.focus();
+        } else {
+            password.focus();
+        }
+    }
+    changed asking => {
+        if !self.asking && Unlock.old-needed {
+            present.focus();
+        }
+    }
+
+    Lines { }
+
+    present := Present {
+        visible: Unlock.old-needed;
+        height: Unlock.old-needed ? self.preferred-height : 0;
+        help: Unlock.old-help;
+        accepted => { password.focus(); }
+    }
+
+    password := NewPassword { accepted => { root.send(); } }
+
+    Buttons {
+        Button {
+            help: Unlock.back-help;
+            locked: Unlock.checking;
+            chosen => { Unlock.back(); }
+        }
+
+        Gap { }
+
+        Button {
+            help: Unlock.change-yes-help;
+            primary: true;
+            locked: Unlock.checking || root.asking;
+            chosen => { root.send(); }
+        }
+    }
+}
+
+component Off inherits Page {
+    property <bool> asking: Unlock.asking;
+
+    function send() {
+        if !Unlock.old-needed || present.ready() {
+            Unlock.decrypt(Unlock.old-needed ? present.text : "");
+        }
+    }
+
+    begin => {
+        if Unlock.old-needed {
+            present.focus();
+        } else {
+            // Enter does not make the history readable by accident.
+            back.focus();
+        }
+    }
+    changed asking => {
+        if !self.asking && Unlock.old-needed {
+            present.focus();
+        }
+    }
+
+    Lines { }
+
+    present := Present {
+        visible: Unlock.old-needed;
+        height: Unlock.old-needed ? self.preferred-height : 0;
+        help: Unlock.password-help;
+        room: Theme.row + Theme.gap;
+        accepted => { root.send(); }
+    }
+
+    Buttons {
+        back := Button {
+            help: Unlock.back-help;
+            locked: Unlock.checking;
+            chosen => { Unlock.back(); }
+        }
+
+        Gap { }
+
+        Button {
+            help: Unlock.off-yes-help;
+            primary: true;
+            locked: Unlock.checking || root.asking;
+            chosen => { root.send(); }
+        }
+    }
+}
+
+component Running inherits Page {
+    begin => { place.focus(); }
+
+    // Without a focus anywhere, Esc would not reach the frame.
+    place := FocusScope {
+        width: 0;
+        height: 0;
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+    }
+
+    Lines { }
+}
+
+component Message inherits Page {
+    begin => { done.focus(); }
+
+    Lines { }
+
+    Buttons {
+        done := Button {
+            help: Unlock.back-help;
+            locked: Unlock.checking;
+            chosen => { Unlock.back(); }
+        }
+
+        Gap { }
+
+        if !Unlock.more-help.label.is-empty: Button {
+            help: Unlock.more-help;
+            locked: Unlock.checking;
+            chosen => { Unlock.more(); }
+        }
+    }
+}
+
+export component UnlockScreen inherits Rectangle {
+    public function open() {
+        Passwords.wipe();
+        // The page may have waited in a hidden window, where nobody read it.
+        calm.restart();
+        Unlock.opens += 1;
+    }
+
+    property <UnlockPage> page: Unlock.page;
+    property <bool> checking: Unlock.checking;
+
+    background: Theme.surface;
+    init => { Describe.in-place = true; }
+    changed page => {
+        Describe.forget();
+        calm.restart();
+    }
+    changed checking => {
+        if !root.checking && Unlock.wrong.is-empty {
+            Passwords.wipe();
+        }
+    }
+
+    calm := Calm {
+        // One message can come after another, and Touch ID or Windows Hello can come later than its page.
+        page: Unlock.lines[0] + Unlock.lines[1] + Unlock.use-presence-help.label + Unlock.presence-help.label;
+
+        if Unlock.page == UnlockPage.locked: Locked { }
+        if Unlock.page == UnlockPage.shut: Shut { }
+        if Unlock.page == UnlockPage.readable: Choice {
+            harmless: true;
+            chosen-first => { Unlock.go-on(); }
+            chosen-second => { Unlock.open(UnlockPage.on); }
+        }
+        if Unlock.page == UnlockPage.key-lost: Choice {
+            chosen-first => { Unlock.open-folder(); }
+            // The key is still in memory, and no password can be checked without its file.
+            chosen-second => { Unlock.decrypt(""); }
+        }
+        if Unlock.page == UnlockPage.aside: Aside { }
+        if Unlock.page == UnlockPage.home: Home { }
+        if Unlock.page == UnlockPage.on: On { }
+        if Unlock.page == UnlockPage.change: Change { }
+        if Unlock.page == UnlockPage.off: Off { }
+        if Unlock.page == UnlockPage.running: Running { }
+        if Unlock.page == UnlockPage.message: Message { }
+    }
+}

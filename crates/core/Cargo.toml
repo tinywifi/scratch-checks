@@ -1,0 +1,53 @@
+[package]
+name = "hoardling-core"
+description = "Clip types and storage for Hoardling"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[features]
+default = ["store"]
+# SQLite, and the cipher it is built to use.
+sqlite = ["dep:rusqlite", "dep:aes", "dep:cbc", "dep:hmac", "dep:sha2", "dep:zeroize"]
+store = ["sqlite", "dep:argon2", "dep:chacha20poly1305"]
+scripts = ["dep:rhai"]
+ditto = ["sqlite", "dep:tempfile", "windows-formats"]
+windows-formats = ["dep:png"]
+
+[dependencies]
+aes = { workspace = true, optional = true }
+argon2 = { workspace = true, optional = true }
+blake3.workspace = true
+cbc = { workspace = true, optional = true }
+chacha20poly1305 = { workspace = true, optional = true }
+getrandom.workspace = true
+hmac = { workspace = true, optional = true }
+png = { workspace = true, optional = true }
+qrcode.workspace = true
+regex.workspace = true
+regex-automata.workspace = true
+rhai = { workspace = true, optional = true }
+rusqlite = { workspace = true, optional = true }
+serde.workspace = true
+sha2 = { workspace = true, optional = true }
+similar.workspace = true
+tempfile = { workspace = true, optional = true }
+unicode-normalization.workspace = true
+unicode-segmentation.workspace = true
+zeroize = { workspace = true, optional = true }
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[[test]]
+name = "bitmap"
+required-features = ["windows-formats"]
+
+[[test]]
+name = "ditto"
+required-features = ["ditto"]
+
+[[test]]
+name = "merge"
+required-features = ["ditto", "store"]

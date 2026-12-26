@@ -1,0 +1,77 @@
+[package]
+name = "hoardling"
+description = "Clipboard history manager"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "hoardling"
+path = "src/main.rs"
+
+[dependencies]
+blake3.workspace = true
+hoardling-core = { workspace = true, features = ["ditto", "scripts", "store"] }
+hoardling-sync.workspace = true
+hoardling-sys.workspace = true
+hoardling-ui.workspace = true
+minisign-verify.workspace = true
+png.workspace = true
+regex.workspace = true
+rusqlite.workspace = true
+semver.workspace = true
+sha2.workspace = true
+slint.workspace = true
+tempfile.workspace = true
+toml_edit.workspace = true
+unicode-normalization.workspace = true
+unicode-segmentation.workspace = true
+zeroize.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows = { workspace = true, features = [
+    "std",
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Console",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_ErrorReporting",
+    "Win32_System_IO",
+    "Win32_System_JobObjects",
+    "Win32_System_Pipes",
+    "Win32_System_Registry",
+    "Win32_System_RemoteDesktop",
+    "Win32_System_Threading",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[dev-dependencies]
+global-hotkey.workspace = true
+i-slint-backend-testing.workspace = true
+i-slint-core.workspace = true
+minisign.workspace = true
+png.workspace = true
+rqrr.workspace = true
+rusqlite.workspace = true
+slint.workspace = true
+tempfile.workspace = true
+
+# The tests start their own executable as the child process, which the
+# standard harness does not allow.
+[[test]]
+name = "reader"
+harness = false
+
+[[test]]
+name = "console"
+harness = false

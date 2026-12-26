@@ -1,0 +1,123 @@
+import { Theme } from "theme.slint";
+import { Label, QuietLabel } from "parts.slint";
+import { Clips, KeysGoTo } from "clips.slint";
+
+component Choice inherits Rectangle {
+    in property <string> name;
+    // A key or a number.
+    in property <string> aside;
+    in property <string> note;
+    in property <length> indent;
+    in property <bool> marked;
+    in property <bool> chosen;
+    callback acts();
+    callback reached(from: length, to: length);
+
+    height: self.visible ? (root.note.is-empty ? 1 : 2) * Theme.row : 0px;
+    background: root.marked ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
+    accessible-role: list-item;
+    accessible-label: root.aside.is-empty ? root.name : @tr("{}, {}", root.name, root.aside);
+    accessible-description: root.note;
+    accessible-item-selected: root.marked;
+    accessible-action-default => { root.acts(); }
+
+    changed marked => { self.reach(); }
+    init => { self.reach(); }
+    function reach() {
+        if self.marked {
+            root.reached(self.y, self.y + self.height);
+        }
+    }
+
+    touch := TouchArea {
+        enabled: !Clips.question;
+        clicked => { root.acts(); }
+    }
+    Label {
+        x: 16px * Theme.scale + root.indent;
+        y: 0;
+        width: max(0px, end.x - self.x - Theme.gap);
+        height: Theme.row;
+        text: root.name;
+        font-weight: root.chosen ? 600 : 400;
+        color: root.marked ? Theme.on-selected : Theme.text;
+    }
+    end := QuietLabel {
+        x: parent.width - self.width - 16px * Theme.scale;
+        y: 0;
+        height: Theme.row;
+        text: root.aside;
+        color: root.marked ? Theme.on-selected : Theme.quiet;
+    }
+    if !root.note.is-empty: QuietLabel {
+        x: 16px * Theme.scale;
+        y: Theme.row;
+        width: parent.width - 2 * self.x;
+        height: Theme.row;
+        text: root.note;
+        color: root.marked ? Theme.on-selected : Theme.quiet;
+    }
+}
+
+// The actions for a clip or the places, over the list of a look that has no room for them beside it.
+export component Choices inherits Rectangle {
+    property <bool> actions: Clips.keys-go-to == KeysGoTo.actions;
+    property <int> several: Clips.picked.length;
+    background: Theme.sheet;
+
+    // Nothing behind it can be clicked.
+    TouchArea { }
+    if root.actions: Rectangle {
+        y: 0;
+        height: Theme.row;
+        background: Theme.list;
+        Label {
+            x: 16px * Theme.scale;
+            width: parent.width - 2 * self.x;
+            text: root.several > 1 ? @tr("{} clips", root.several) : Clips.rows[Clips.selected].line;
+            font-weight: 600;
+        }
+    }
+    view := Flickable {
+        y: root.actions ? Theme.row : 0px;
+        height: parent.height - self.y;
+        content-height: all.preferred-height;
+        accessible-role: list;
+        accessible-label: root.actions ? @tr("Actions") : @tr("Places");
+
+        function show(from: length, to: length) {
+            self.content-y = max(min(self.content-y, -from), self.height - to);
+            self.content-y = min(0px, max(self.content-y, -from));
+        }
+
+        all := VerticalLayout {
+            alignment: start;
+            if root.actions: Choice {
+                name: Clips.primary.action;
+                aside: Clips.primary.key;
+                marked: Clips.at-primary;
+                reached(from, to) => { view.show(from, to); }
+                acts => { Clips.act(Clips.primary.id); }
+            }
+            for hint[i] in root.actions ? Clips.keys : []: Choice {
+                visible: Clips.is-action(hint.id);
+                name: hint.action;
+                aside: hint.key;
+                // A warning about sending a message must survive even when the label is long.
+                note: hint.id == "paste-enter" ? hint.description : "";
+                marked: Clips.action == i;
+                reached(from, to) => { view.show(from, to); }
+                acts => { Clips.act(hint.id); }
+            }
+            for place in root.actions ? [] : Clips.places: Choice {
+                name: place.label;
+                aside: place.number;
+                indent: place.depth * Theme.gap;
+                chosen: place.id == Clips.place;
+                marked: place.id == Clips.place-marked;
+                reached(from, to) => { view.show(from, to); }
+                acts => { Clips.open(place.id); }
+            }
+        }
+    }
+}

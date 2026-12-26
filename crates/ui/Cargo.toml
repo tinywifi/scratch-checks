@@ -1,0 +1,19 @@
+[package]
+name = "hoardling-ui"
+description = "The window of Hoardling"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lib]
+# There is nothing to test in it, and compiling it a second time for that takes 2 GB.
+test = false
+doctest = false
+
+[dependencies]
+slint.workspace = true
+
+[build-dependencies]
+slint-build.workspace = true
+toml_edit.workspace = true

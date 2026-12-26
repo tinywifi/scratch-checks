@@ -1,0 +1,38 @@
+name: checks
+on: push
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ["ubuntu-latest", "windows-latest", "macos-latest"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # What the window needs to compile, and the fonts that its tests were written with.
+      - run: >-
+          sudo apt-get update -q && sudo apt-get install -yq libfontconfig1-dev fonts-dejavu-core fonts-dejavu-mono
+          fonts-liberation fonts-freefont-ttf fonts-ipafont-gothic fonts-wqy-zenhei fonts-unifont
+          fonts-noto-color-emoji fonts-tlwg-loma-otf
+        if: ${{ runner.os == 'Linux' }}
+      - run: cargo fmt --check
+        if: ${{ runner.os == 'Linux' }}
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+        if: ${{ !cancelled() }}
+      # Clipboard and focus are shared by the whole desktop session, so what uses them runs one by one.
+      - run: bash .github/run-tests.sh ${{ runner.os == 'macOS' && 2 || 3 }}
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          # Some tests hand a file to another account, which only root may do.
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: sudo -E
+      - run: cargo test -p hoardling-sys --test https -- --ignored --nocapture
+        if: ${{ !cancelled() && runner.os != 'Linux' }}
+      - name: Compile for Windows on ARM
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        run: |
+          rustup target add aarch64-pc-windows-msvc
+          cargo check --locked --workspace --target aarch64-pc-windows-msvc

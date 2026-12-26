@@ -1,0 +1,87 @@
+import { Theme } from "theme.slint";
+import { Described, Help } from "describe.slint";
+import { Label, QuietLabel } from "parts.slint";
+
+export global Qr {
+    // Black on white with the empty edge around it, made for exactly the room there is.
+    in property <image> code;
+    // Why there is no code.
+    in property <string> sentence;
+    // What to say when the code is larger than the room, which has not even two pixels for a square.
+    in property <string> too-small;
+    in property <Help> help;
+    // The start of what the code says, since nobody can read the code itself.
+    in property <string> text;
+    in property <string> hint;
+
+    // How many pixels of the screen a side of the code may have. Comes again when the window changes.
+    callback resized(room: int);
+}
+
+export component QrScreen inherits Rectangle {
+    property <length> side: min(root.height, root.width - Theme.edge) - 2 * Theme.gap;
+    property <int> room: max(0, floor(root.side / 1phx));
+    // The width that the code leaves beside it.
+    property <length> rest: root.width - picture.x - picture.width - 5 * Theme.gap;
+    property <string> sentence: !Qr.sentence.is-empty ? Qr.sentence : Qr.code.width > root.room ? Qr.too-small : "";
+
+    public function open() { scope.focus(); }
+
+    // On whole pixels of the screen, or every edge in the code is a grey line.
+    pure function sharp(from: length, at: length) -> length {
+        return round((from + at) / 1phx) * 1phx - from;
+    }
+
+    init => { Qr.resized(root.room); }
+    changed room => { Qr.resized(root.room); }
+
+    // Something has to have the focus, or no key gets to the window.
+    scope := FocusScope { }
+
+    if !root.sentence.is-empty: Label {
+        x: Theme.edge;
+        y: 2 * Theme.gap;
+        width: parent.width - self.x - 2 * Theme.gap;
+        height: self.preferred-height;
+        text: root.sentence;
+        wrap: word-wrap;
+        accessible-live-region: polite;
+    }
+
+    picture := Image {
+        x: root.sharp(root.absolute-position.x, Theme.edge);
+        y: root.sharp(root.absolute-position.y, (parent.height - self.height) / 2);
+        width: self.source.width * 1phx;
+        height: self.source.height * 1phx;
+        visible: root.sentence.is-empty;
+        source: Qr.code;
+        image-rendering: pixelated;
+        accessible-role: image;
+        accessible-label: Qr.help.label;
+        accessible-description: Qr.text;
+    }
+
+    if root.sentence.is-empty && root.rest > 120px: VerticalLayout {
+        x: picture.x + picture.width + 3 * Theme.gap;
+        y: picture.y + 4px;
+        width: root.rest;
+        height: picture.height - 8px;
+        alignment: start;
+        spacing: Theme.gap;
+
+        Label {
+            // The picture has it as its description.
+            accessible-role: none;
+            max-height: picture.height - 5 * Theme.gap;
+            min-height: 0;
+            text: Qr.text;
+            wrap: word-wrap;
+            vertical-alignment: top;
+        }
+
+        QuietLabel {
+            text: Qr.hint;
+            wrap: word-wrap;
+        }
+    }
+}

@@ -1,0 +1,2261 @@
+[say]
+group-title-open = "Open a group"
+group-title-new-parent = "Where should the new group go?"
+group-title-rename = "Rename which group?"
+group-title-move = "Move which group?"
+group-title-move-into = "Move “{group}” into"
+group-title-delete = "Delete which group?"
+group-title-delete-ask = "Delete group “{group}”"
+group-title-active = "Which group should new clips go into?"
+group-title-name = "Name of the new group"
+group-title-new-name = "New name for “{group}”"
+group-all-clips = "All clips"
+group-top = "Top level"
+group-none = "No group"
+group-new = "New group “{name}”"
+group-no-name = "(no name)"
+group-none-yet = "There is no group yet. Make a group first."
+group-no-clip = "No clip is chosen. Choose a clip first."
+group-not-grouped = "No chosen clip is in a group, so there is nothing to take out."
+group-nowhere = "There is nowhere to move “{group}” to. Make a new group, or rename the one with the same name."
+group-apart = "The open group and the group filter have no clips in common, so nothing is found. Clear the filter or open another group."
+group-gone = "That group is not there any more. Choose another one."
+group-name-empty = "A group needs a name. Type one."
+group-name-long = "That name is too long. Use at most {max} characters."
+group-name-taken = "There is already a group called “{name}” in that place. Choose another name."
+group-footer = "New clips go into “{group}”."
+group-active-missing = "The group for new clips, “{group}”, does not exist any more. New clips are not put into a group until you choose one."
+group-active-deleted = "The group for new clips was deleted. New clips are not put into a group until you choose one."
+group-delete-ask = "Delete the group “{group}”?"
+group-delete-all = "You can undo all of it for 10 minutes or until Hoardling quits."
+group-deleted = "Deleted “{group}”. Undo brings it back, for 10 minutes or until Hoardling quits."
+
+[say.notices]
+paused = "Recording is paused."
+resume = "Resume recording"
+status = "Show status"
+settings = "Settings"
+undo = "Undo"
+cancel = "Cancel"
+dismiss = "Close"
+
+[say.notices.more]
+one = "{count} more notice"
+other = "{count} more notices"
+
+[say.group-title-move-clips]
+one = "Move {count} clip to a group"
+other = "Move {count} clips to a group"
+
+[say.group-delete-clips]
+one = "It holds {count} clip."
+other = "It holds {count} clips."
+
+[say.group-delete-inside]
+one = "The group inside it is deleted too."
+other = "The {count} groups inside it are deleted too."
+
+[say.group-delete-keep]
+one = "It is marked Keep, and the group is gone for good."
+other = "They are marked Keep, and the group is gone for good."
+
+[say.group-delete-keep-inside]
+one = "It is marked Keep, and the groups are gone for good."
+other = "They are marked Keep, and the groups are gone for good."
+
+[say.group-deleted-clips]
+one = "Deleted “{group}” and {count} clip. Undo brings them back, for 10 minutes or until Hoardling quits."
+other = "Deleted “{group}” and {count} clips. Undo brings them back, for 10 minutes or until Hoardling quits."
+
+[say.group-deleted-groups]
+one = "Deleted “{group}” and the group inside it. Undo brings them back, for 10 minutes or until Hoardling quits."
+other = "Deleted “{group}” and the {count} groups inside it. Undo brings them back, for 10 minutes or until Hoardling quits."
+
+[say.clips]
+one = "{count} clip"
+other = "{count} clips"
+
+[say.matches]
+one = "{count} match"
+other = "{count} matches"
+
+[say.matches-at-least]
+one = "At least {count} match"
+other = "At least {count} matches"
+
+[say.picked]
+one = "{count} clip selected"
+other = "{count} clips selected"
+
+[say.list]
+blank = "(blank)"
+found = "{found} of {all}"
+rgb = "RGB {red}, {green}, {blue}"
+line-break = "Ends with a line break"
+match = "Match {at} of {all}"
+pixels = "{width} × {height}"
+
+[say.list.files]
+one = "{count} file"
+other = "{count} files"
+
+[say.place]
+all = "All"
+kept = "Kept"
+text = "Text"
+code = "Code"
+link = "Links"
+image = "Pictures"
+files = "Files"
+
+[say.do]
+paste = "Paste"
+paste-into = "Paste into {app}"
+paste-plain = "Paste plain"
+paste-paths = "Paste paths"
+paste-formatted = "Paste formatted"
+paste-enter = "Paste, then Enter"
+copy = "Copy"
+keep = "Keep"
+stop-keeping = "Stop keeping"
+delete = "Remove"
+preview = "Preview"
+places = "Places"
+commands = "Commands"
+actions = "Actions"
+clear = "Clear search"
+clear-picks = "Clear selection"
+close = "Close"
+
+[say.do-several.paste]
+one = "Paste {count}"
+other = "Paste {count}"
+
+[say.do-several.paste-plain]
+one = "Paste {count} plain"
+other = "Paste {count} plain"
+
+[say.do-several.paste-paths]
+one = "Paste paths of {count}"
+other = "Paste paths of {count}"
+
+[say.do-several.paste-formatted]
+one = "Paste {count} formatted"
+other = "Paste {count} formatted"
+
+[say.do-several.paste-enter]
+one = "Paste {count}, then Enter"
+other = "Paste {count}, then Enter"
+
+[say.do-several.keep]
+one = "Keep {count}"
+other = "Keep {count}"
+
+[say.do-several.stop-keeping]
+one = "Stop keeping {count}"
+other = "Stop keeping {count}"
+
+[say.do-several.delete]
+one = "Remove {count}"
+other = "Remove {count}"
+
+[say.age]
+now = "now"
+just-now = "just now"
+minute = "m"
+hour = "h"
+day = "d"
+week = "w"
+year = "y"
+
+[say.age.weeks]
+one = "{count} week ago"
+other = "{count} weeks ago"
+
+[say.age.years]
+one = "{count} year ago"
+other = "{count} years ago"
+
+[say.choice.hotkey-again]
+close = "Close the window"
+next = "Move to the next clip"
+
+[say.choice.open-at]
+caret = "Next to the text cursor"
+pointer = "At the mouse pointer"
+centre = "In the middle of the screen"
+last = "Where it was last"
+
+[say.choice.open-on]
+newest = "The newest clip"
+last = "The clip or group you used last"
+
+[say.choice.enter-does]
+paste = "Paste"
+paste-plain = "Paste as plain text"
+paste-enter = "Paste and press Enter"
+copy-only = "Copy without pasting"
+
+[say.choice.click-does]
+select = "Select the clip"
+copy-only = "Copy the clip"
+paste = "Paste the clip"
+
+[say.choice.double-click-does]
+copy-only = "Copy the clip"
+paste = "Paste the clip"
+
+[say.choice.look]
+sheet = "Sheet"
+menu = "Menu"
+workbench = "Workbench"
+glide = "Glide"
+still = "Still"
+inset = "Inset"
+
+[say.choice.theme]
+system = "Same as the system"
+light = "Light"
+dark = "Dark"
+
+[say.choice.language]
+system = "System language"
+
+[say.choice.every]
+off = "Never"
+day = "Every day"
+week = "Every week"
+
+[say.choice.paste-separator]
+line = "New line"
+tab = "Tab"
+comma = "Comma"
+own = "Own text"
+
+[say.part]
+text = "Text"
+image = "Images"
+files = "Files"
+other = "Other clips"
+every = "How often"
+folder = "Folder"
+keep = "Backups to keep"
+
+# How numbers and times are written. The months stand in one line, from the first to the last.
+[say.write]
+thousands = ","
+months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec"
+moment = "{day} {month} {year}, {time}"
+
+[say.note]
+spared = "Kept, pinned and grouped clips and clips with a hotkey stay."
+windows-only = "Windows only."
+admin-command-line = "Hoardling is running as administrator, so it takes only show, hide and quit from the command line."
+admin-programs = "Hoardling is running as administrator, so “Edit in another program” is refused."
+admin-backup = "Scheduled backups do not run while Hoardling runs as administrator. Make a backup by hand, or quit it and start it without administrator rights."
+admin-scripts = "Hoardling runs as administrator, so your scripts do not run on a paste into an administrator window. The clip goes there unchanged."
+admin-sync = "Sync is off while Hoardling runs as administrator. Quit it and start it without administrator rights to use sync."
+admin-keys = "Hoardling is running as administrator, so it does not use these keys in windows of other administrator programs."
+scripts-off = "Does nothing while “Scripts” is off."
+programs-off = "Does nothing while “Let scripts start programs” is off."
+sync-off = "Does nothing while “Sync with your other computers” is off."
+nothing-cleans = "Does nothing while “Remove trackers on copy”, “Remove empty lines on copy” and “Trim line ends on copy” are off and “Replace text on copy” is empty."
+history-at = "The history is in {path}."
+win-v-waits = "Win+V opens Hoardling once you have signed in to Windows again."
+list-changed = "{setting} has changed in the meantime. Try again."
+own-screen = "{setting} is changed on its own screen."
+no-parts = "{setting} has no parts."
+out-of-range = "{setting} must be a whole number from {min} to {max}."
+out-of-range-or-none = "{setting} must be a whole number from {min} to {max}, or 0 for no limit."
+out-of-range-or-like-all = "{setting} must be a whole number from {min} to {max}, or 0 to follow \"Keep history for\"."
+backups-range = "{setting}: the number of backups to keep must be a whole number from {min} to {max}."
+hotkey-no-combination = "This is not a key combination; write it like Ctrl+Shift+V"
+hotkey-wrong-key = "This key cannot be used for a hotkey; choose another one"
+hotkey-number-pad = "Windows cannot tell Number pad Enter from Enter; choose another key"
+hotkey-needed = "{key} is needed in other apps; hold Ctrl, Alt or the Windows key with it, or use an F key"
+hotkey-needed-mac = "{key} is needed in other apps; hold Control, Option or Command with it, or use an F key"
+hotkey-copies = "Other apps use this key to copy, cut or paste, and will no longer get it."
+hotkey-altgr = "On many keyboards AltGr counts as Ctrl+Alt, so a character may become impossible to type."
+hotkey-shortcut = "Other apps lose this shortcut while Hoardling runs."
+hotkey-field = "In a text field this key edits the text. Hoardling runs this command instead."
+
+[say.settings]
+network-theme = "Choose a local colour file. Waiting for a network drive could freeze the window."
+sections = "Sections"
+place = "{section} › {group}"
+no-hits = "No setting matches. Try another word."
+none = "none"
+unchanged = "unchanged"
+nothing = "nothing"
+no-limit = "no limit"
+like-all = "like all clips"
+never = "never"
+usual-program = "the usual program"
+add = "Add an entry"
+add-app = "Add an app"
+add-title = "Add a window title"
+add-page = "Add an address"
+remove = "Remove"
+emptied = "Press Esc and then Delete to remove it."
+on = "on"
+off = "off"
+no-key = "no key"
+other-clips = "Clips of other kinds, neither text, image nor files."
+lost-uncounted = "Clips could be deleted for good."
+lost-backups-uncounted = "Older backups could be deleted."
+keep = "Keep {value}"
+paused = "Recording is paused because of “{setting}”."
+paused-until = "Recording is paused until you correct it."
+all-paused = "Recording is paused, because the settings could not be read whole."
+unread = "Some settings could not be read, so the usual ones are used instead."
+unsaved = "The settings could not be saved, so the last changes are lost when Hoardling quits."
+old-limits-stay = "The settings could not be saved, so the old limits stay and no clips are deleted."
+old-backups-stay = "The settings could not be saved, so the old number of backups stays and none are deleted."
+others-unsaved = "The other changes are lost when Hoardling quits."
+change = "Change"
+details = "Details"
+answer = "Answer"
+limit-held = "“{setting}” is stricter in the settings file than it was before. The old limit stays until you have answered in the settings."
+compacting = "The history file is being compacted."
+compacted = "The history file is compacted and takes {size} now."
+exported = "The settings are now also in {path}."
+nothing-new = "The file holds the same settings as this computer."
+take-nothing = "Take over nothing"
+not-taken = "Not taken over:"
+not-known = "This version does not know: {names}"
+changed-since = "Changed in the meantime and left as they are: {settings}."
+not-chosen = "No file could be chosen: {why}."
+no-backup-folder = "No backup is made until you give the whole path of a folder."
+never-send-cut = "This list could not be read whole, so nothing is sent automatically."
+
+[say.settings.section]
+history = "History"
+privacy = "Privacy"
+pasting = "Pasting and editing"
+look = "Appearance"
+window = "Window and keys"
+sync = "Sync"
+system = "System"
+
+[say.settings.group]
+limits = "how much is kept"
+file = "history file"
+groups = "groups"
+saved = "what is saved"
+protection = "protection"
+pasting = "pasting"
+trouble = "if a paste goes wrong"
+editing = "editing and tools"
+cleaning = "cleaning up copies"
+colours = "colours and language"
+clips = "list and preview"
+opening = "opening"
+open = "while it is open"
+choosing = "Enter and clicks"
+keys = "other keys"
+here = "this computer"
+each = "each paired computer"
+start = "start and updates"
+copying = "on every copy"
+programs = "scripts and command line"
+settings = "settings file"
+more = "more"
+
+[say.settings.lost]
+one = "{count} clip would be deleted for good."
+other = "{count} clips would be deleted for good."
+
+[say.settings.lost-backups]
+one = "{count} older backup would be deleted."
+other = "{count} older backups would be deleted."
+
+[say.settings.delete]
+one = "Delete it"
+other = "Delete them"
+
+[say.settings.keep-all]
+one = "Keep it"
+other = "Keep them"
+
+[say.settings.take-over]
+one = "Take over {count} setting"
+other = "Take over {count} settings"
+
+[say.settings.taken-over]
+one = "{count} setting was taken over."
+other = "{count} settings were taken over."
+
+[say.settings.key]
+section = "section"
+switch = "turn on or off"
+step = "one step"
+take = "take it"
+choose = "choose"
+change = "change"
+remove = "remove"
+add = "add"
+open = "open"
+run = "start"
+next = "next setting"
+keep = "do not change"
+
+[say.settings.hits]
+one = "{count} setting matches."
+other = "{count} settings match."
+
+[say.settings.rules]
+one = "{count} rule"
+other = "{count} rules"
+
+[say.settings.changed]
+one = "{count} changed"
+other = "{count} changed"
+
+[say.settings.hotkeys]
+one = "{count} hotkey"
+other = "{count} hotkeys"
+
+[say.settings.apps]
+one = "{count} app"
+other = "{count} apps"
+
+[say.settings.programs]
+one = "{count} program"
+other = "{count} programs"
+
+[say.settings.chains]
+one = "{count} saved"
+other = "{count} saved"
+
+[say.unit.clips]
+one = "clip"
+other = "clips"
+
+[say.unit.days]
+one = "day"
+other = "days"
+
+[say.unit.seconds]
+one = "second"
+other = "seconds"
+
+[say.unit.milliseconds]
+one = "ms"
+other = "ms"
+
+[say.unit.megabytes]
+one = "MB"
+other = "MB"
+
+[say.unit.percent]
+one = "%"
+other = "%"
+
+[say.unit.lines]
+one = "line"
+other = "lines"
+
+[say.sync.send]
+not-found = "The other computer cannot be reached at its address. Check that it is on and on the same network. If it has a new address, pair it again."
+refused = "The other computer did not take the clip. Sync may be off or busy there, or this kind of clip may be turned off there, as files are at first. If files could not be saved, Hoardling on that computer says why."
+no-answer = "The other computer did not answer. It may be asleep, or its firewall may block port {port}: wake it and allow Hoardling in the firewall. If it has a new address, pair it again."
+wrong-key = "The two computers may not be paired any more. Try again, and pair them again if this stays."
+cancelled = "Sending was cancelled. Send the clip again if you still want it there."
+cut-off = "The connection to the other computer was lost. Check the network and send the clip again."
+
+[say.sync.why]
+not-paired = "That computer is no longer paired with this one. Pair them again first."
+no-kind = "Only text, images and files can be sent, and this clip has none of them. Choose another clip."
+app = "The clip comes from an app under “Never send from these apps”, so it stays here. If you take the app off the list, all its clips can be sent, not only this one."
+only-by-hand = "Clips go to the other computer only when you send them. Send it yourself, or turn on “Send every copy” for that computer."
+wipe = "The clip is to be wiped after one paste, so no copy of it is sent. Turn that off only if the clip may stay on both computers."
+public-address = "The address of the other computer is not on a local network. Pair it again over your own network."
+too-large = "The clip is larger than 64 MB. Move it another way, or send fewer files at once."
+too-many-files = "One clip holds at most 1,000 files. Copy fewer files at once."
+file-kind = "One of the files is a shortcut, a theme or a settings file, and those are never sent. Copy the other files without it."
+unreadable = "One of the files is gone, cannot be read or is a folder. Copy the files again, without folders."
+kind-off-text = "Sending text to the other computer is turned off here. Turn it on under “What is sent”."
+kind-off-images = "Sending images to the other computer is turned off here. Turn it on under “What is sent”."
+kind-off-files = "Sending files to the other computer is turned off here. Turn it on under “What is sent”."
+app-unknown = "Hoardling cannot tell if the clip comes from an app under “Never send from these apps”, so it is not sent automatically. Send it yourself if it may go."
+received = "The clip came from another computer, so it does not go on by itself. Send it yourself if it should go there."
+
+[say.sync.refusal]
+file-kind = "One of the files is a shortcut, a theme or a settings file, and those are never accepted. Send the other files without it."
+folder-full = "The folder for received files holds at most 2 GB. Delete some of the files there, then send again."
+drive-full = "The drive with the folder for received files is full. Make room on it, then send again."
+no-mark = "This drive cannot mark files as coming from another computer, so none are accepted. Move Hoardling to a drive with NTFS on Windows or APFS on macOS."
+link = "The folder for received files is a link to another place, so none are accepted. Remove the link, and Hoardling makes the folder itself."
+not-private = "The drive with the folder for received files cannot keep them from other accounts, so none are accepted. Move Hoardling to a drive with NTFS on Windows or APFS on macOS."
+not-saved = "The files could not be saved in the folder for received files. Check that this folder can be opened."
+kind-off-text = "A clip with text was not accepted, since accepting text from that computer is turned off here. Turn it on under “What is accepted”."
+kind-off-images = "Accepting images from that computer is turned off here. Turn it on under “What is accepted”."
+kind-off-files = "Accepting files from that computer is turned off here. Turn it on under “What is accepted”."
+kind-off-other = "A clip without text, images or files was not accepted."
+
+[say.sync.pair]
+not-found = "No computer can be reached at this address. Compare it with the one the other computer shows, and check that both are on the same network."
+refused = "Nothing is waiting at this address and port. Start pairing again on the other computer and type what it shows."
+no-answer = "The other computer did not answer. Its firewall may block the port: allow Hoardling there, and check that it still shows the code."
+wrong-key = "The other computer could not be verified. Start pairing again on both computers."
+cancelled = "Pairing was cancelled. Start it again when you are ready."
+cut-off = "The connection was lost during pairing. Start pairing again with a new code."
+io = "The connection failed during pairing. Check the network and start again with a new code."
+timed-out = "The other computer took too long to answer. Start again with a new code."
+closed = "The other computer ended the connection. The code may be wrong or already used: start again with a new one."
+bad-code = "A pairing code has eight digits. Type all of them."
+spent-code = "This code was already used. Get a new code on the other computer."
+wrong-code = "The codes do not match. Get a new code on the other computer and type that one."
+bad-name = "The name of this computer cannot be used. Give it a short, plain name and pair again."
+version = "The two computers run different versions of Hoardling. Update both and pair again."
+unknown-peer = "The other computer does not know this one. Pair the two again."
+too-large = "The other side sent more than pairing allows. Check that the address is the one the other computer shows."
+turned-down = "The other computer turned the pairing down. Start again on both computers."
+rejected = "What came from this address could not be verified. Check the address and start again with a new code."
+
+[say.sync]
+and = "{first} and {last}"
+nameless = "Unnamed computer"
+sending = "Sending to {name}. Press Esc to stop."
+
+[say.sync.notice]
+not-reached = "Clips did not reach {name}."
+refused = "Files from {name} were not saved."
+too-large = "A clip from {name} was larger than your limit and was not kept. Raise “Maximum clip size” to keep such clips."
+not-saved = "The change could not be saved and is lost at the next start. Check that the data folder can be written to."
+kind-off = "Clips from {name} were not kept."
+
+[say.sync.kind]
+text = "text"
+images = "images"
+files = "files"
+
+[say.sync.list]
+sends = "Sent to it: {kinds}."
+sends-nothing = "Nothing is sent to it."
+not-sent = "Not sent to it: {kinds}."
+accepts = "Accepted from it: {kinds}."
+accepts-nothing = "Nothing is accepted from it."
+not-accepted = "Not accepted from it: {kinds}."
+every-copy = "New copies of these kinds are sent to it automatically. A copy stays here if its app is excluded or unknown, if it is wiped after one paste, or if it is over 64 MB, a folder or a shortcut."
+by-hand = "Clips go to it only when you send them."
+never-reached = "Not reached since Hoardling started."
+reached-now = "Reached just now."
+unreached = "The last clip did not reach it."
+empty = "No computer is paired yet. Choose “Pair a computer” to add one."
+
+[say.sync.list.minutes]
+one = "Reached {count} minute ago."
+other = "Reached {count} minutes ago."
+
+[say.sync.list.hours]
+one = "Reached {count} hour ago."
+other = "Reached {count} hours ago."
+
+[say.sync.list.days]
+one = "Reached {count} day ago."
+other = "Reached {count} days ago."
+
+[say.sync.remove]
+question = "Forget {name}? Nothing is sent to it any more, and nothing from it is accepted. Clips and files already received from it stay on this computer, and clips already sent to it stay there. To use it again, pair it again."
+
+[say.sync.target]
+no-picture = "Only the text is sent. The picture stays on this computer."
+no-pictures = "Where a clip holds text and a picture, only the text is sent."
+unsure-clip = "Hoardling cannot tell if this clip comes from an app under “Never send from these apps”. Check it before you send it."
+
+[say.sync.step]
+offering = "Type one of these addresses, the port and the code on the other computer. If it cannot connect, allow Hoardling in the firewall of this computer."
+no-address = "This computer has no address on a local network. Connect it to your network and start pairing again."
+waiting = "Connecting to the other computer."
+done = "{name} is paired. Check what is sent to it and accepted from it."
+expired = "Nobody used the code in time. Start pairing again to get a new one."
+same-name = "Another computer in the list has the same name. If it is the same computer from before, forget the other one."
+offering-one = "Type this address, the port and the code on the other computer. If it cannot connect, allow Hoardling in the firewall of this computer."
+connected = "Somebody has connected. The code is being checked."
+same-folder = "Both computers use a copy of the same data folder, so they cannot be told apart. Quit Hoardling on one of them, move sync.key and peers.toml out of its data folder, and pair again."
+
+[say.sync.typed]
+not-an-address = "An address is four numbers from 0 to 255 with dots between them, like 192.168.1.20."
+port-in-address = "Type the number after the colon into the port field."
+not-ipv4 = "Type the IPv4 address, the one with four numbers and dots."
+public-address = "This address is not on a local network. Type one that the other computer shows."
+this-computer = "This is the address of this computer. Type the one the other computer shows."
+port = "The port is a number from 1 to 65535, as the other computer shows it."
+code-letters = "A code has digits only. Check what the other computer shows."
+code-long = "A code has eight digits. Remove the extra ones."
+leading-zeros = "Write each number without zeros in front, like 192.168.1.20."
+
+[say.sync.offer]
+timed-out = "A computer connected but did not finish. Start again with a new code."
+stranger = "What connected was not the computer you are pairing, or it runs another version of Hoardling. Start pairing again to get a new code."
+closed = "The connection ended before the two were paired. The code may have been typed wrong, or something else connected. Start pairing again to get a new code."
+
+[say.sync.received]
+one = "{name} has received {count} clip."
+other = "{name} has received {count} clips."
+
+[say.sync.reached-part]
+one = "{sent} of {count} clip reached {name}."
+other = "{sent} of {count} clips reached {name}."
+
+[say.sync.target.skipped]
+one = "{count} of {total} clips cannot go there."
+other = "{count} of {total} clips cannot go there."
+
+[say.sync.target.unsure]
+one = "Hoardling cannot tell if {count} of these clips comes from an app under “Never send from these apps”. Check it before you send."
+other = "Hoardling cannot tell if {count} of these clips come from an app under “Never send from these apps”. Check them before you send."
+
+[say.sync.button]
+open-folder = "Open the folder"
+
+[say.sync.from]
+machine = "From {name}"
+forgotten = "From a computer that is not in the list any more"
+
+[say.backup]
+no-folder = "Choose a folder for backups in the settings."
+missing = "The backup folder was not found. Connect its drive or choose another folder. It will be tried again."
+not-writable = "The backup folder cannot be written to. Allow writing or choose another folder. It will be tried again."
+full = "The backup folder is full. Make room or choose another folder. It will be tried again."
+not-readable = "The new backup could not be read back, so the older ones were kept. It will be tried again."
+failed = "The backup could not be made. Check the backup folder or choose another. It will be tried again."
+not-flushed = "The backup was made, but its folder could not be saved to disk, so older backups were not removed. Check the backup folder or choose another."
+replaced = "Another account or program put its own file in the place of the new backup, so no backup was made. Choose a folder in which nobody else can change anything."
+foreign = "The backup folder holds files that are named like your backups, but are not on Hoardling's list of them or belong to another account. Hoardling neither counts nor removes them, so restore one only if you know where it comes from."
+own-folder = "The backup could not be made because Hoardling cannot write to its own data folder. It will be tried again."
+no-room = "The backup could not be made because the drive with Hoardling's data folder has no room for one more copy of the history. Make room there. It will be tried again."
+no-key = "No backup was made, because the .key file of your encrypted history could not be read. Without it nobody can open the history again, so export your clips before you quit Hoardling."
+no-password = "No backup was made, because the password in the .key file of your encrypted history is damaged. Set your password again with “Change the password” before you quit Hoardling, then backups go on."
+
+[say.transfer.ask]
+ditto = "The clips, groups and dates are copied into your history. The Ditto database is only read. Importing it twice adds nothing, and nothing changes if you cancel."
+history = "The clips of this history are added to yours. Clips you already have are merged. Nothing changes if you cancel."
+export = "The clips in this file are added to your history. Clips you already have are merged. Nothing changes if you cancel."
+
+[say.transfer]
+offer-ditto = "Hoardling found the clips of Ditto on this computer. Import them? You can also do this later with “Import from Ditto”."
+other-computers = "Also bring in lists of files on other computers"
+other-computers-warning = "Opening or pasting one connects to that computer, which can then try to misuse your sign-in. Turn this on only if you know where the file comes from."
+stopping = "Stopping. Your history will stay as it was."
+cancelled = "The import was cancelled. Your history is as it was."
+again = "To bring in the lists of files on other computers, import the same file again with that choice turned on."
+limits = "Your limits count for these clips too. What goes beyond them is deleted soon after, and that can be clips you have now. To keep everything, cancel and raise the limits in the settings first."
+drive-full = "All of it is in, but now the drive is full. Make room at once: until then nothing you copy can be saved, and the history may not open at the next start."
+not-open = "The history could not be opened again: {why}. Quit Hoardling and start it again."
+
+[say.transfer.why]
+too-large = "too large: {count}"
+nothing = "nothing stored: {count}"
+empty = "empty: {count}"
+name = "parts with an unusable name: {count}"
+too-many = "parts left out because there were too many: {count}"
+formatted = "damaged formatted text: {count}"
+picture = "damaged picture: {count}"
+files = "damaged list of files: {count}"
+damaged = "damaged clips: {count}"
+too-deep = "in too many groups inside each other: {count}"
+soon = "were about to be deleted: {count}"
+other-computer = "lists files on another computer: {count}"
+unknown = "other reasons: {count}"
+
+[say.transfer.fail]
+missing = "The file or folder was not found. Check that it is there and that its drive is connected, then try again."
+full = "The disk is full. Make room or choose another place, then try again."
+locked = "Another program is using the file. Close that program and try again."
+not-allowed = "Hoardling is not allowed to read or write there. Choose another place or change the permissions."
+not-ours = "Hoardling cannot import this file. Choose a Ditto database, an export or a Hoardling history."
+settings-file = "This is a settings file. Use “Import settings” to take it over."
+too-new = "This file is from a newer version of Hoardling. Update Hoardling and try again."
+damaged = "The file is damaged, so nothing was changed. Use another copy or an older backup."
+altered = "The file holds something that does not come from Hoardling, so nothing was changed. Use another copy or an older backup."
+too-slow = "Checking the file took too long, so nothing was changed. Use another copy or an older backup."
+encrypted = "This file looks encrypted, so it cannot be read. Export the clips on the computer where it was made and import that file."
+ditto-encrypted = "This Ditto database is encrypted. Turn off its encryption in Ditto, then import it again."
+ditto-version = "This Ditto database is from a version that Hoardling does not know. Update Ditto and Hoardling, then try again."
+unexpected = "It did not work. Try again, or choose another file or folder."
+own-history = "This file belongs to the history you have open. Choose another one."
+still-open = "Another Hoardling has the history open. Close it and try again."
+not-closed = "This is a copy of a history that was in use, and its newest clips are in a second file beside it. Add its clips with “Import a Hoardling file” instead."
+not-encrypted = "This backup is not encrypted, but your history is. Turn off encryption to restore it."
+not-a-backup = "This file is not a Hoardling history, so it cannot be restored. Choose a backup, or a history that was kept."
+deleted-text = "What you deleted could not be cleaned out of the history yet, so no backup was made. Try again in a few minutes."
+
+[say.transfer.export]
+hoard = "The file does not keep pins, hotkeys, expiry times or “Wipe after one paste”."
+text = "Only text clips go into the file. Copied images go into a folder, with the time in their names."
+unencrypted = "The export is not encrypted. Anyone who can open it can read your clips."
+
+[say.transfer.export.form]
+hoard = "Hoardling export, to import again"
+text = "Plain text"
+csv = "CSV for spreadsheets"
+
+[say.transfer.restore]
+newest = "This is the newest backup that opens."
+newest-with-clips = "This is the newest backup that holds clips."
+before-loss = "This backup holds far more clips than the newest one, so it is probably from before clips were lost."
+no-backups = "No backups were found. Choose another folder or file."
+none-opens = "None of these backups can be opened. Choose another folder or file."
+none-without-password = "None of these backups can be opened without a password. Choose an encrypted one and enter the password it was made with."
+foreign = "Some files here are named like backups, but are links or belong to another account, so they are left out. If one is yours from another computer, make your account its owner."
+unreadable = "cannot be opened"
+needs-password = "encrypted, needs its password"
+question = "Restore the backup made {age}, with {clips}?"
+question-uncounted = "Restore the backup made {age}?"
+present = "Your history now has {clips}. Anything copied after the backup was made is not in it."
+kept = "This replaces your history. The old one is kept beside it."
+
+[say.transfer.age]
+now = "less than a minute ago"
+future = "at a time in the future"
+
+[say.transfer.found]
+one = "{count} clip was found."
+other = "{count} clips were found."
+
+[say.transfer.read]
+one = "{count} clip read"
+other = "{count} clips read"
+
+[say.transfer.read-of]
+one = "{done} of {count} clip read"
+other = "{done} of {count} clips read"
+
+[say.transfer.added]
+one = "Added {count} clip."
+other = "Added {count} clips."
+
+[say.transfer.merged]
+one = "Merged {count} clip with one you already had, whose content and formatting stayed as they were."
+other = "Merged {count} clips with ones you already had, whose content and formatting stayed as they were."
+
+[say.transfer.skipped]
+one = "Skipped {count} clip or part of a clip: {reasons}."
+other = "Skipped {count} clips or parts of clips: {reasons}."
+
+[say.transfer.export.count]
+one = "{count} clip will be exported."
+other = "{count} clips will be exported."
+
+[say.transfer.export.selected]
+one = "The selected clip ({count} clip)"
+other = "The selected clips ({count} clips)"
+
+[say.transfer.export.all]
+one = "The whole history ({count} clip)"
+other = "The whole history ({count} clips)"
+
+[say.transfer.export.done]
+one = "Exported {count} clip."
+other = "Exported {count} clips."
+
+[say.transfer.export.left-out]
+one = "{count} clip could not be written in this form and was left out."
+other = "{count} clips could not be written in this form and were left out."
+
+[say.transfer.export.temporary]
+one = "{count} clip was left out because it expires or is wiped after one paste."
+other = "{count} clips were left out because they expire or are wiped after one paste."
+
+[say.transfer.age.minutes]
+one = "{count} minute ago"
+other = "{count} minutes ago"
+
+[say.transfer.age.hours]
+one = "{count} hour ago"
+other = "{count} hours ago"
+
+[say.transfer.age.days]
+one = "{count} day ago"
+other = "{count} days ago"
+
+[say.copy]
+left-out = "A copy was left out by the rule \"{rule}\"."
+unknown-app = "A copy was left out, because the app it came from could not be found out."
+slow = "A copy was left out, because checking it with the pattern \"{rule}\" took too long."
+unreadable = "A copy was left out, because its text could not be read for your patterns."
+without-formatting = "A copy was saved without its formatting, because the whole copy is larger than {limit} MB."
+without-files = "A copy was saved without its files, because the whole copy is larger than {limit} MB."
+without-picture = "A copy was saved without its picture, because the whole copy is larger than {limit} MB."
+too-many-pixels = "A copy was saved without its picture, because the picture has too many pixels."
+partly = "A copy was saved although your patterns could only check the first 256 KiB of its text."
+not-cleaned = "A copy was saved as it was, because {place} took too long."
+setting = "\"{setting}\""
+entry = "\"{setting}\", entry {row}"
+rule-pauses = "Nothing is recorded because of {place}. {why} If you do that in the file settings.toml, start Hoardling again."
+
+[say.copy.saved]
+one = "{count} clip saved"
+other = "{count} clips saved"
+
+[say.rules]
+not-used = "The rule is not used."
+whole-list = "No entry of this list can be used, so nothing is saved. Correct one or empty the list."
+formats-pause = "Recording is paused until you correct or remove this rule."
+bad-pattern = "This pattern cannot be read ({why}). Correct it."
+names-no-app = "This names no app. Type the name of a program."
+fits-nothing = "No text can fit this pattern, so it never matches. Change it."
+fits-everything = "Every text fits this pattern, so nothing would be saved. Make it narrower."
+not-a-full-path = "Give the whole path, or only the name of the program."
+short-path = "Short names such as PROGRA~1 never match. Give the long name. If it has a tilde, write ? for the ~."
+has-arguments = "This never matches. Name only the program, with nothing after it."
+too-much-memory = "All patterns together need too much memory. Remove some, or lower counts such as {1000}. This one and all after it are not used."
+no-paths-on-mac = "macOS tells no paths, so this never matches. Give the name or identifier of the app."
+not-a-web-address = "Only http and https addresses without a user name are known, so this never matches. Change or remove it."
+unknown-format = "There is no format with this name. Use text, html, rtf, image or files."
+unfinished = "A part of this rule is missing. Fill it in or remove the rule."
+chooses-formats = "This rule chooses which formats are kept."
+files-into = "This rule puts the copy into the group {group}."
+files-unread = "The text cannot be read, so this rule files nothing."
+files-slow = "Checking took too long, so this rule files nothing. Simplify the patterns or copy less."
+guessed = "The app or title was guessed."
+left-app = "The app is in this list, so the copy is left out."
+left-front = "The app in front is in this list, so the copy is left out."
+left-other-app = "The app is not known to be in this list, so the copy is left out."
+left-title = "The window title matches, so the copy is left out."
+left-address = "The web address matches, so the copy is left out."
+left-text = "The text matches, so the copy is left out."
+left-text-unshown = "The text matches, so the copy is left out. The place cannot be shown."
+left-unreadable = "It could not be found out if this rule matches. To be safe, the copy is left out."
+left-slow = "Checking took too long, so the copy is left out. Simplify the patterns or copy less."
+clean-changes = "This clean-up rule changes the text."
+clean-stopped = "This clean-up rule takes too long or makes the text too long, so the text is not cleaned. Make it simpler."
+unread-settings = "Recording is paused, because the settings could not be read whole. Correct the settings file, or choose to go on."
+paused = "Recording is paused, because a rule cannot be used. Correct or remove that rule."
+not-saved-rule = "This copy would not be saved, because a rule leaves it out."
+not-saved-slow = "This copy would not be saved, because checking took too long. Simplify patterns or copy less."
+not-saved-unreadable = "This copy would not be saved, because its text cannot be checked. Copy it as plain text."
+not-saved-long = "This text would not be saved, because it is too long to check. Copy less at once."
+not-saved-empty = "This copy would not be saved, because no format is left. Change the formats kept."
+saved-partly = "This copy would be saved. Text patterns check only the first 256 KB and only text they can read, so look at the rest."
+saved = "This copy would be saved."
+note-not-utf8 = "The text is not valid UTF-8, so it is not cleaned up."
+note-unjudged = "HTML and RTF that come with plain text are saved without being checked by your text patterns."
+note-titles-not-allowed = "Window rules do nothing until you allow Hoardling to read window titles."
+note-no-title = "The window title is not known, so window rules were not tried."
+note-addresses-not-allowed = "Web page rules do nothing until you allow Hoardling to read addresses."
+note-no-address = "The web address is not known, so web page rules were not tried."
+note-app-only = "The path of the app and the app in front are not known, so rules for them could not be tried here. A copy from another device that names no app is not caught by the apps to leave out."
+
+# The screen with the keys and its recorder.
+[say.keys]
+no-key-since = "Has no key since {keys} went to “{command}”."
+window-other = "Open Hoardling with its icon in the tray, or start it again."
+window-other-mac = "Open Hoardling with its icon in the menu bar, or start it again."
+used-here = "{keys} is used for {holder}, so it does nothing here."
+replace = "Replace"
+clips = "Clips and groups"
+list = "Keys"
+everywhere = "In every app"
+in-window = "In this window"
+more = "Other commands, from every app"
+window = "Open the window"
+clip = "Paste “{title}”"
+group = "Open the group “{name}”"
+press = "Press the keys"
+remove = "Remove"
+standard = "Standard key"
+cancel = "Cancel"
+none = "no key"
+empty = "No command, clip or group matches."
+how = "Let go to take the keys. Esc leaves them as they are."
+both-sides = "A hotkey works with the left and the right Ctrl, Alt, Shift and Windows key alike, except AltGr."
+both-sides-mac = "A hotkey works with the left and the right Control, Option, Shift and Command key alike."
+nothing-to-do = "There is nothing for “{command}” to do right now."
+which-group = "Set a hotkey for which group?"
+not-saved = "The key could not be saved: {why}."
+
+[say.keys.key]
+change = "change the keys"
+change-text = "Press the new keys and let go. Esc leaves the old ones as they are."
+remove = "remove"
+remove-text = "Takes the keys away. The command, clip or group itself stays."
+standard = "standard key"
+standard-text = "Goes back to the keys that Hoardling came with."
+keep = "leave as it is"
+keep-text = "Chooses no new keys. The row keeps those that it had."
+
+[say.keys.name]
+ctrl = "Ctrl"
+shift = "Shift"
+page-up = "Page Up"
+page-down = "Page Down"
+home = "Home"
+end = "End"
+delete = "Delete"
+insert = "Insert"
+enter = "Enter"
+space = "Space"
+up = "Up"
+down = "Down"
+left = "Left"
+right = "Right"
+backspace = "Backspace"
+print-screen = "Print Screen"
+scroll-lock = "Scroll Lock"
+num-lock = "Num Lock"
+caps-lock = "Caps Lock"
+number-pad = "Number pad"
+
+[say.keys.holder]
+clip-named = "the clip “{name}”"
+group-named = "the group “{name}”"
+window = "opening the window"
+clip = "a clip"
+group = "a group"
+command = "the command “{name}”"
+unknown = "a command"
+
+[say.keys.refused]
+used-replace = "{keys} is already used for {holder}. Press it again to replace it, or choose another key. Then {holder} has no key."
+altgr = "AltGr cannot be part of a hotkey. Use Ctrl, Alt, Shift or the Windows key."
+used = "{keys} is already used for {holder}. Choose another key, or remove that one first."
+media = "Media and volume keys cannot be used as a hotkey. Press another key."
+number-pad-enter = "Windows cannot tell Number pad Enter from Enter. Press another key."
+unsupported = "This key cannot be used as a hotkey. Press another key."
+program = "{keys} is already used by another program. Choose another key."
+reserved = "{keys} is reserved by the system. Choose another key."
+not-a-key = "{keys} cannot be used as a hotkey. Choose another key."
+system = "The system could not set {keys}. Try again or choose another key."
+still-held = "{keys} is still held by Hoardling. Restart Hoardling to use it."
+lost = "The system could not set {new}, and {old} stopped working. Restart Hoardling and try again."
+not-released = "{keys} could not be released. Restart Hoardling to free the key."
+twice = "There are two hotkeys for {holder}. Only the first one works, so remove one."
+typing = "{keys} is needed for typing; hold Ctrl, Alt or Cmd with it."
+editing = "{keys} is needed for typing. Choose another key."
+enter = "{keys} only pastes, copies or opens."
+
+# The screen with the scripts.
+[say.scripts]
+change = "Change"
+list = "Scripts"
+empty = "A script can change or file a clip when you copy it, paste it or ask for it. Add the example to see one, then change it as you like."
+off = "Scripts are off, so none of them runs."
+run = "Run"
+edit = "Edit"
+now = "now"
+after = "afterwards"
+cannot-run = "cannot run"
+folder = "Open the folder"
+folder-text = "Opens the folder that holds your scripts."
+example = "Add the example"
+example-text = "Writes a small script into the folder that you can try on a clip."
+apply = "Change the clip"
+apply-text = "Changes the clip as the question says."
+discard = "Leave it"
+discard-text = "Keeps the clip as it is."
+would-change = "“{name}” would change the clip like this."
+would-drop = "“{name}” would delete the clip."
+no-change = "“{name}” would change nothing."
+what-text = "Text"
+what-title = "Title"
+what-group = "Group"
+elevated = "Scripts cannot start programs while Hoardling runs as administrator."
+no-programs = "Scripts cannot start programs while “Let scripts start programs” is off."
+apply-drop = "Delete the clip"
+apply-drop-text = "Deletes the clip. You can undo this for 10 minutes or until Hoardling quits."
+text-new = "The clip gets a text:"
+text-removed = "The text is removed."
+long-line = "A line is too long to be shown whole."
+nothing = "(none)"
+selected = "Selected clip: {name}"
+without-text = "a clip without text"
+no-clip = "No clip is selected."
+meanwhile = "The clip has changed meanwhile, so nothing was done."
+switched-off = "off"
+line-endings = "In the text, only the line endings change."
+files-removed = "What is in the clip now, such as copied files, is removed."
+title-removed = "The title is removed."
+group-removed = "The group is removed."
+asked = "Clip: {name}"
+picture-removed = "The picture is removed."
+nothing-left = "Nothing is left in the clip."
+formatting-lost = "Only the plain text is kept, so the clip loses its formatting."
+blanks = "{what}: only the spaces at the start or end differ."
+deleted-meanwhile = "The clip was deleted meanwhile, so nothing was done."
+example-failed = "The example could not be written. Check that the folder of the scripts can be written to. {error}"
+
+[say.scripts.too-many-lines]
+one = "The text has too many lines to compare. It changes from {from} lines to {count} line."
+other = "The text has too many lines to compare. It changes from {from} to {count} lines."
+
+[say.scripts.text-new-long]
+one = "The clip gets a text of {count} line, too many to show."
+other = "The clip gets a text of {count} lines, too many to show."
+
+[say.scripts.too-many-same]
+one = "The text has too many lines to compare. It changes and keeps its {count} line."
+other = "The text has too many lines to compare. It changes and keeps its {count} lines."
+
+[say.scripts.too-many-from-one]
+one = "The text has too many lines to compare. It changes from 1 line to {count} line."
+other = "The text has too many lines to compare. It changes from 1 line to {count} lines."
+
+[say.scripts.use]
+copy = "on copy"
+paste = "on paste"
+demand = "on demand"
+unknown = "no use"
+
+[say.scripts.runs]
+copy = "Runs on every copy."
+paste = "Runs on every paste."
+demand = "Runs when you ask for it."
+unknown = "Never runs, because its first line does not say when."
+demand-programs = "Runs when you ask for it. Programs that it uses start at once, before you are asked."
+
+[say.scripts.result]
+changed = "changed"
+unchanged = "no change"
+dropped = "deleted"
+failed = "failed"
+running = "Running"
+kept = "left as it was"
+
+[say.scripts.fault]
+rename = "Rename the file so that its name ends in .rhai, not .rhai.txt."
+unreadable = "The file could not be read ({error}). Check that you may open it."
+too-many = "Only the first {most} scripts that are on run. Switch one off or remove one."
+too-large = "The file is larger than {most} KiB. Make it shorter."
+not-utf8 = "The file is not UTF-8 text. Save it as UTF-8."
+no-use = "The first line has to be // use: copy, // use: paste or // use: demand."
+mistake = "It has a mistake."
+mistake-at = "It has a mistake at line {line}."
+mistake-quoted = "It has a mistake: {error}."
+
+[say.scripts.why]
+elevated = "programs cannot be started while Hoardling runs as administrator"
+programs-off = "it starts a program, and “Let scripts start programs” is off"
+out-of-time = "the scripts ran out of time"
+operations = "it goes over the limit of operations"
+time-limit = "time limit of {number} ms exceeded"
+operation-limit = "limit of {number} operations exceeded"
+clip-too-large = "clip is too large for scripts"
+text-too-long = "text is too long for a pattern search"
+pattern-too-long = "pattern is too long"
+too-many-groups = "pattern has too many groups"
+replacement-too-long = "replacement is too long"
+result-too-long = "result is too long"
+answer-too-long = "the program's answer is too long"
+bad-pattern = "a pattern is not valid"
+programs-slow = "its programs took too long"
+no-function = "it calls a function that does not exist, or with the wrong kind of value"
+no-variable = "it uses a name that was never set"
+wrong-type = "a value has the wrong type"
+division-by-zero = "it divides by zero"
+past-list = "it reads past the end of a list"
+past-text = "it reads past the end of a text"
+unknown = "this step cannot be done"
+
+[say.scripts.said]
+off = "Scripts are off. Turn them on in the settings."
+none-to-run = "There is no script with this name to run on demand. Choose one from the list."
+folder = "The scripts folder could not be read ({error}). Check that you may open it."
+did-not-run = "Script “{name}” did not run. {why}"
+late = "The scripts took more than {seconds} seconds together, so “{name}” and those after it may not start programs. Make them faster or use fewer."
+failed = "Script “{name}” failed: {why}."
+failed-at = "Script “{name}” failed at line {line}: {why}."
+left = "The clip was left unchanged."
+
+[say.editor]
+text = "Text of the clip"
+text-text = "Whatever you change is saved when you leave."
+wanted = "Find"
+wanted-text = "The text to look for. Enter goes to the next place, and Shift+Enter to the one before."
+match-case = "Match case"
+match-case-text = "Tells capital letters from small ones."
+previous = "Previous"
+previous-text = "Goes to the place before this one."
+next = "Next"
+next-text = "Goes to the place after this one."
+replacement = "Replace with"
+replacement-text = "What the clip gets instead. Enter replaces the marked place and goes to the next one."
+replace = "Replace"
+replace-text = "Replaces the marked place and goes to the next one."
+replace-all = "Replace all"
+replace-all-text = "Replaces every place at once. Undo brings them all back."
+outside = "This clip is open in {program}. What you save there appears here. Until you finish, others on this computer may be able to read the file."
+finish = "Finish editing"
+finish-text = "Keeps what was saved last and deletes the file."
+ask = "Your history is encrypted, but {program} needs a file that is not. While it is open, others on this computer may be able to read it."
+keep = "Cancel"
+keep-text = "Opens nothing and writes no file."
+open = "Open in {program}"
+open-text = "Writes the text to a file that anyone with access to it can read, until you finish editing."
+no-clip = "No clip is open here. Choose one in the list to edit it."
+other-program = "another program"
+undo = "Undo"
+undo-text = "Takes back the last change to the text."
+not-saved = "The text you changed is not saved yet, and Hoardling keeps it only until it quits. Edit the clip again to save it."
+
+[say.editor.key]
+find = "find"
+undo = "undo"
+next = "next place"
+previous = "previous place"
+
+[say.compare]
+lines = "Lines of both clips"
+lines-text = "A minus stands before what only the first clip has, and a plus before what only the second one has. Down and Up go from change to change."
+working = "Comparing the two clips."
+previous = "Previous"
+previous-text = "Goes to the change before this one, and from the first to the last."
+next = "Next"
+next-text = "Goes to the change after this one, and from the last to the first."
+place = "Change {number} of {count}"
+removed = "Removed: {text}"
+added = "Added: {text}"
+changed = "Changed: {old}. Now: {new}"
+cut = "{text}, shortened"
+
+[say.compare.key]
+next = "next change"
+previous = "previous change"
+
+[say.qr]
+code = "QR code"
+hint = "Point the camera of your phone at it."
+too-small = "There is no room for the code here. Make the window larger."
+
+[say.edit]
+too-many-places = "Too many places to search. Type more of what you look for."
+not-found = "Not found"
+place = "{number} of {count}"
+place-more = "{number} of {count} found, not all of the text was searched"
+search-too-long = "The search text is too long. Search for a shorter part of it."
+result-too-long = "The result would be longer than 64 MB. Nothing was replaced."
+nothing-replaced = "Nothing to replace."
+no-text = "Only text can be compared, and at least one of the two clips has none."
+same-text = "Both texts are the same."
+same-lines = "The lines are the same. Only the line endings differ."
+too-many-lines = "These two texts have more than {most} lines together, which is too many to compare."
+rough = "The comparison took too long, so some equal lines may show as removed and added."
+no-code = "There is no text to show as a QR code."
+loses-formatting = "Saving keeps only the plain text, so this clip loses its formatting."
+empty = "An empty text is not saved, so this clip keeps the text it had."
+too-large = "A clip may have up to {most} MB, so this text is not saved yet. Shorten it, or raise “Maximum clip size”."
+
+[say.edit.found]
+one = "{count} found"
+other = "{count} found"
+
+[say.edit.found-more]
+one = "{count} found, not all of the text was searched"
+other = "{count} found, not all of the text was searched"
+
+[say.edit.replaced]
+one = "{count} match replaced."
+other = "{count} matches replaced."
+
+[say.edit.folded]
+one = "{count} line is the same"
+other = "{count} lines are the same"
+
+[say.edit.code-too-long]
+one = "This text is too long for a QR code. It has {count} byte, and up to {most} always fit."
+other = "This text is too long for a QR code. It has {count} bytes, and up to {most} always fit."
+
+[say.edit.characters]
+one = "{count} character"
+other = "{count} characters"
+
+[say.edit.words]
+one = "{count} word"
+other = "{count} words"
+
+[say.edit.lines]
+one = "{count} line"
+other = "{count} lines"
+
+[say.edit.bytes]
+one = "{count} byte"
+other = "{count} bytes"
+
+[say.external]
+unsupported = "Only text and PNG images can be edited in another program, and only up to the maximum clip size."
+full = "The disk is full, so the clip was not opened. Free up space, then try again."
+not-private = "The drive cannot keep the file from other accounts, so the clip was not opened. That needs a drive with NTFS on Windows or APFS on macOS."
+no-file = "The clip could not be written to a file, so it was not opened. Try again."
+no-program = "The clip could not be opened in another program. Choose a program in the settings under “Program for editing”."
+batch-file = "A batch file cannot edit clips. Choose the program itself in the settings under “Program for editing”."
+not-utf8 = "What you saved is not UTF-8 text, so the clip was not changed. Save it again as UTF-8. Your file is still here: {path}"
+not-png = "What you saved is not a PNG image, so the clip was not changed. Save it again as PNG. Your file is still here: {path}"
+too-large = "What you saved is larger than the maximum clip size, so the clip was not changed. Make it smaller and save it again. Your file is still here: {path}"
+not-stored = "What you saved could not be stored, so the clip was not changed. Save it again. Your file is still here: {path}"
+given-up = "Nothing was saved in the other program for a day, so Hoardling no longer takes over what you save there. Open the clip in it again to go on."
+elevated = "Hoardling runs as administrator and does not open an outside editor. Edit the clip here, or quit Hoardling and start it without administrator rights."
+
+[say.external.left]
+one = "A file from editing in another program holds changes that the clip does not have, so it was not deleted. It is here: {files}"
+other = "{count} files from editing in another program hold changes that the clips do not have, so they were not deleted. They are here: {files}"
+
+
+[say.unlock]
+locked = "The history is locked. Type its password to open it."
+gone = "The history is gone: its file is missing, or its beginning is damaged. A damaged file was kept in the same folder under another name."
+gone-backup = "If you have a backup, copy it to {file} and press “Try again”. If that backup can be read without a password, the history is not encrypted after that."
+gone-new = "Without a backup, the password of the lost history starts a new, empty one that is encrypted in the same way."
+all-gone = "The history is gone, and its key file too. Connect their drive if it is missing, or put both back if you moved them, so that the history is {file} again. Then press “Try again”."
+all-gone-new = "If you have a backup, choose it. Without one you can start a new, empty history. It is not encrypted, and you can turn encryption on for it afterwards."
+not-recording = "Nothing you copy is recorded until the history is open."
+password = "Password"
+unlock = "Unlock"
+forgot = "I forgot the password"
+checking = "Checking the password."
+wrong = "The password is wrong. Check Caps Lock and the keyboard language."
+empty = "Type a password."
+differ = "The two passwords are not the same. Type this one again."
+show = "Show"
+show-about = "Shows what you typed for 15 seconds, or until you type on or click again."
+back = "Back"
+done = "Done"
+login-refused = "Your login could not open the history this time."
+plain-copy = "A readable copy of the history could not be deleted: {file}. Close the program that has it open. Hoardling tries again at its next start."
+aside-copy = "A readable copy that was set aside with an earlier history is still there: {file}. Anyone who can open its folder can read it. Delete it once you no longer need it."
+
+[say.unlock.shut]
+key-missing = "The key file {file} is missing, and without it no password opens the history. Look for it in a backup, or in the same folder, where it can have a longer name with “.key” in it. Put it back as {file} and try again. If you never turned encryption on, the beginning of the history is damaged."
+key-damaged = "The key file {file} cannot be read. It is damaged, or a newer version of Hoardling wrote it. Update Hoardling or put the key file from a backup in its place, and try again."
+key-does-not-fit = "The key file {file} belongs to another history, or the beginning of this history is damaged. No password helps with that. Put the key file that belongs to it back from a backup, and try again."
+newer = "A newer version of Hoardling wrote this history, and this one cannot read it. Update Hoardling, then the history opens again."
+in-use = "Another program is using the history, perhaps a second Hoardling. Close it and try again."
+unreadable = "The history cannot be read. Check that its drive is connected and that you are allowed to open its folder, and try again."
+damaged = "The history is damaged and cannot be opened. You can start a new one and copy the clips that can still be read into it."
+full = "The drive is full. Make room and try again."
+plain-copy = "A readable copy of the history is still there: {file}. Do not delete it before the history opens again without trouble."
+copy-is-older = "The readable copy has the clips as they were when turning encryption on or off was tried, and what was copied after that is missing. If you go on with it, the history is not encrypted any more, and nothing is deleted."
+copy-failed = "The readable copy is damaged or not complete, so the history cannot go on with it. Nothing was changed."
+presence-may-open = "Perhaps only the password in it is damaged, and {name} still opens the history. Press “Try again”."
+login-may-open = "Perhaps only the password in it is damaged, and your login still opens the history. Press “Try again”."
+again = "Try again"
+folder = "Open the folder"
+use-copy = "Use the readable copy"
+backup = "Choose a backup…"
+aside = "Start a new history…"
+
+[say.unlock.readable]
+about = "This history is not encrypted. Anyone who can open its folder can read it."
+choose = "Encryption was turned on here before. Nothing you copy is recorded until you choose."
+encrypt = "Encrypt it…"
+go-on = "Go on without encryption"
+
+[say.unlock.aside]
+question = "Start a new, empty history? What is there now is not deleted. It stays in the same folder under another name."
+copy = "The readable copy stays there too, under the same name with “.readable” behind it. Anyone who can open the folder can read it."
+needs-password = "If the old history is encrypted, only its password and its key file together open it. Do not delete the old files: if what is missing turns up again, the clips are still there."
+readable = "The old history stays as it is, so anyone who can open the folder can read it."
+plain = "The new history is not encrypted. You can turn encryption on for it afterwards."
+same-key = "The new history is encrypted with the password you have now."
+yes = "Start a new history"
+failed = "The new history could not be started. Close other programs that use the old one, check that Hoardling may write to its folder and that the drive has room, and try again."
+
+[say.unlock.home]
+is-on = "The history is encrypted."
+one-way = "Only one of the two switches can be on. Turning one on turns the other off."
+login = "Unlock the history with your login"
+login-about = "Opens the encrypted history without asking for its password, so anyone who can log in as you can open it. Keep the password: after a reset of your login, or on another computer, only it opens the history and its backups."
+login-failed = "That did not work. Try again."
+off = "Turn encryption off"
+off-about = "Makes the history file readable again for anyone who can open its folder."
+key-lost = "The key file {file} is missing, cannot be read or belongs to another history. The history is still open, but once Hoardling quits, nobody can open it again and the clips are gone for good."
+key-lost-way-out = "Do not quit now. Turn encryption off, which needs no password here, or put the right key file back from a backup and try again. Without encryption, anyone who can open the folder can read the clips. You can turn it on again right after that and get a new key file."
+password-damaged = "The password in the key file {file} is damaged and opens nothing any more. Set it again with “Change the password” before you quit Hoardling."
+
+[say.unlock.presence]
+use = "Use {name}"
+waiting = "{name} is waiting for you."
+failed = "{name} did not work this time."
+password-works = "The password always works."
+reason = "open your clipboard history"
+
+[say.unlock.presence.touch-id]
+label = "Unlock with Touch ID"
+about = "Opens the encrypted history with your fingerprint."
+password = "The password still works, and is needed again after you add or remove a finger."
+not-now = "Touch ID cannot be used right now, for example after too many tries or with the lid closed."
+gone = "Touch ID cannot open this history any more. That happens after a finger was added or removed, and on another computer. You can turn it on again once the history is open."
+
+[say.unlock.presence.windows-hello]
+label = "Unlock with Windows Hello"
+about = "Opens the encrypted history with your face, your fingerprint or the PIN of this computer, so whoever knows the PIN can open it. Windows may ask for you twice while you turn this on."
+password = "The password still works."
+not-now = "Windows Hello cannot be used right now, for example after too many tries. Try again or restart the PC."
+gone = "Windows Hello cannot open this history any more. That happens after the PIN was set up anew, and on another computer. You can turn it on again once the history is open."
+no-tpm = "This PC has no TPM. Whoever takes its disk could guess your PIN and open the history."
+
+[say.unlock.on]
+about = "Nobody can read the history file without your password, for example on a lost computer. Hoardling asks for the password at start and records nothing until then."
+not-protected = "Not protected are exports, earlier backups and histories that you set aside. Parts of the readable file can remain on the disk. Other programs under your login can read the history while it is open."
+hint = "Length counts more than signs and digits. Four or five words that have nothing to do with each other are easy to remember and hard to guess. Press “Show” to check what you typed."
+repeat = "The same password again"
+forget = "If you forget the password or lose the .key file beside the history, the clips are gone for good."
+start = "Encrypt the history"
+
+[say.unlock.on.backups]
+one = "{count} earlier backup in {folder} can be read without a password. It stays like that until you delete it."
+other = "{count} earlier backups in {folder} can be read without a password. They stay like that until you delete them."
+
+[say.unlock.on.damaged]
+one = "{count} damaged history that was set aside is deleted for good when you encrypt."
+other = "{count} damaged histories that were set aside are deleted for good when you encrypt."
+
+[say.unlock.running]
+encrypting = "The history is being encrypted."
+decrypting = "The encryption of the history is being removed."
+later = "This can take a while with a large history. Leave Hoardling running until it is done. What you copy meanwhile is saved after that."
+
+[say.unlock.message]
+encrypted = "The history is encrypted. Hoardling asks for the password at every start."
+changed = "The password was changed. Encrypted backups from before still need the old one."
+decrypted = "The history is no longer encrypted. Anyone who can open its folder can read it."
+decrypted-backups = "Encrypted backups from before still need their password."
+backups-deleted = "The readable backups were deleted. Make a new one soon with “Back up now”."
+
+[say.unlock.message.backups]
+one = "{count} earlier backup in {folder} can still be read without a password, and Hoardling cannot restore it while the history is encrypted. If you delete it, there is no other copy of the history until the next backup."
+other = "{count} earlier backups in {folder} can still be read without a password, and Hoardling cannot restore them while the history is encrypted. If you delete them, there is no other copy of the history until the next backup."
+
+[say.unlock.message.backups-kept]
+one = "{count} backup in {folder} could not be deleted and can still be read without a password. Close the program that has it open, and try again."
+other = "{count} backups in {folder} could not be deleted and can still be read without a password. Close the program that has them open, and try again."
+
+[say.unlock.message.delete]
+one = "Delete {count} backup"
+other = "Delete {count} backups"
+
+[say.unlock.fail]
+damaged = "A part of this history is damaged, so its encryption cannot be changed. You can start a new one and copy the clips that can still be read into it."
+full = "The drive has no room for a second copy of the history, which is needed for a moment. Make room and try again."
+in-use = "Another program is using the history, perhaps a second Hoardling. Close it and try again."
+copy = "The new file did not become a complete copy, so it was thrown away. Try again."
+link = "The history is only a link to a file in another place, so it was not encrypted. Quit Hoardling, put the file itself where the link is, and try again."
+unexpected = "It did not work. Try again, and check that Hoardling may write to the folder of the history and that its drive has room."
+unchanged = "Nothing was changed. The history is as it was."
+still-lost = "The key file is still lost. Do not quit Hoardling."
+last-key = "The history is closed now and its key file is lost, so only Hoardling still has the key. Do not quit this one, or nobody can open the history again."
+still-damaged = "The password in the key file is still damaged. Set it again with “Change the password” before you quit Hoardling."
+last-password = "The history is closed now and the password in its key file is damaged, so only Hoardling still has the key. Do not quit this one, or nobody can open the history again."
+damaged-last-password = "A part of this history is damaged, so its encryption cannot be turned off."
+damaged-last-key = "A part of this history is damaged, so its encryption cannot be turned off, and its key file is lost. Put the right key file back, or export the clips before you quit Hoardling."
+password-unsure = "The password could not be saved. Try the new one at the next start, and the old one if that does not open the history."
+
+[say.unlock.change]
+old = "Present password"
+new = "New password"
+login-is-enough = "Your login opened the history, so you can set a new password without the present one."
+presence-is-enough = "{name} opened the history and asks for you once more. The present password is not needed."
+password-damaged = "The password in the key file {file} is damaged, so the present one is not asked for."
+old-copies = "Anyone who has the old password and an earlier copy of Hoardling's files can still open the history. To lock those out too, turn encryption off and on again."
+start = "Change the password"
+
+[say.unlock.off]
+about = "Anyone who can open the folder of the history can then read all clips. Hoardling no longer asks for a password."
+login = "If you forgot the password, go back and set a new one first. Your login is enough for that."
+start = "Turn encryption off"
+
+[say.sync.screen]
+send-to = "Send to {name}"
+off-words = "Sync sends clips between computers you paired, over your own network and encrypted. Nothing is sent or opened while it is off. While it is on, others on the network can see the open port."
+list = "Paired computers"
+list-about = "Each computer you paired, with what goes there and what comes from it. Enter opens one."
+name = "Name"
+text = "Text"
+images = "Images"
+files = "Files"
+forget-yes = "Forget"
+cancel = "Cancel"
+back = "Back"
+role = "One computer shows a code, and you type it on the other. Which is this one?"
+show = "Show a code"
+enter = "Enter a code"
+address = "Address"
+addresses = "Addresses"
+address-about = "The address the other computer shows."
+port = "Port"
+port-about = "The port the other computer shows."
+code = "Code"
+code-about = "The eight digits the other computer shows."
+join = "Pair"
+again = "Start again"
+targets = "Send to"
+anyway = "Send anyway"
+waiting = "Waiting for the other computer…"
+
+[say.transfer.screen]
+needs-password = "needs its password"
+not-encrypted = "Not encrypted. Turn off encryption to restore it."
+question-file = "Backup of {when}: {file}"
+looking = "Looking for backups…"
+readable = "Anyone who can open this folder can read the backups."
+restoring = "Restoring…"
+restored = "The history was restored. The one you had is kept as {file}. To get it back, open \"Restore a backup\", press \"Choose another file…\" and pick that file."
+import = "Import"
+not-now = "Not now"
+cancel = "Cancel"
+done = "Done"
+back = "Back"
+what = "What"
+what-about = "The selected clips, or the whole history."
+form = "Saved as"
+form-about = "A Hoardling export can be imported again. Text and CSV are for other programs."
+write = "Choose file and export…"
+backups = "Backups"
+backups-about = "Newest first. Enter asks before anything is restored."
+other-file = "Choose another file…"
+choose = "Restore…"
+restore = "Restore"
+password = "Password from that time"
+password-about = "The password the history had when this backup was made."
+password-wrong = "That password does not open this backup. Type the one you used when it was made."
+every = "How often"
+folder = "Folder"
+folder-about = "Where the backups are written. A drive or a share works too."
+no-folder = "none chosen"
+folder-missing = "The backup folder was not found. Connect its drive or choose another folder. It will be tried again."
+keep = "Backups to keep"
+keep-about = "Older ones are removed after a new one was written."
+keep-limits = "Takes 1 to 100."
+last = "Last backup: {age}, with {clips}."
+never = "No backup has been made in this folder yet."
+backing-up = "Writing the backup."
+backed-up = "The backup was made."
+section-import = "Import"
+section-export = "Export"
+section-backups = "Backups"
+last-short = "Last: {age}"
+hint-newest = "newest that opens"
+hint-newest-with-clips = "newest with clips"
+hint-before-loss = "from before the history shrank"
+reading = "Reading the file…"
+exporting = "Writing the export."
+ending = "Stopping…"
+export-cancelled = "The export was cancelled. No file was written."
+backup-cancelled = "The backup was cancelled. No file was written."
+backup-damaged = "The file of your history is damaged, so text you deleted can still be in this backup."
+back-up = "Back up"
+encrypted = "encrypted, this version cannot open it"
+restored-only = "The history was restored."
+kept = "The history you had is kept as {file}."
+keep-yes = "Keep fewer"
+keep-unknown = "With only {keep} backups to keep, older ones can be removed after the next backup. How many could not be found out."
+not-chosen = "No file could be chosen: {why}."
+
+[say.transfer.screen.undo-ends]
+one = "You deleted {count} clip or group a short while ago. It must not be in the backup, so it is removed for good first and undo cannot bring it back."
+other = "You deleted {count} clips or groups a short while ago. They must not be in the backup, so they are removed for good first and undo cannot bring them back."
+
+[say.transfer.screen.keep-fewer]
+one = "After the next backup, {count} older backup will be removed for good."
+other = "After the next backup, {count} older backups will be removed for good."
+
+# The screen of the rules, with their test.
+[say.rules-screen]
+not-saved = "not saved"
+saved-otherwise = "saved differently"
+apps = "Apps and windows"
+text = "Text"
+formats = "Formats"
+groups = "Groups"
+clean = "Clean-up"
+ready = "ready-made for common cases"
+unnamed = "new rule"
+remove = "Remove"
+gone = "This rule is no longer there."
+pending = "Your last change does not count yet. To use it, open the rule and press Enter."
+taken-out = "Removed “{rule}”."
+undo = "Undo"
+go-on = "Go on"
+last-format = "At least one format has to stay on."
+every-app = "all apps"
+only-in = "only in {app}"
+without = "without {formats}"
+becomes = "becomes {text}"
+removed = "is removed"
+into = "into {group}"
+[say.rules-screen.rules]
+one = "{count} rule"
+other = "{count} rules"
+[say.rules-screen.key]
+open = "open"
+go-on = "go on"
+change = "change"
+remove = "remove"
+add = "add"
+undo = "undo"
+next = "next"
+keep = "keep"
+switch = "on or off"
+show = "show"
+[say.rules-screen.unused]
+one = "{count} not used"
+other = "{count} not used"
+[say.rules-screen.spaces]
+one = "becomes a space"
+other = "becomes {count} spaces"
+[say.rules-screen.add]
+skip-apps = "Add an app"
+only-apps = "Add an app"
+skip-windows = "Add a window title"
+skip-pages = "Add a web page"
+skip-patterns = "Add a pattern"
+app-formats = "Add an app"
+file-rules = "Add a rule"
+clean-replace = "Add a pattern"
+[say.rules-screen.field]
+app = "App"
+app-help = "On Windows the file name, such as winword.exe, on macOS the name of the app. A * stands for any letters."
+only-app = "Only in this app"
+title = "Window title"
+title-help = "A * stands for any letters, so *online banking* finds it anywhere in the title."
+page = "Web address"
+page-help = "Any part of the address, as in example-bank.com. A * stands for any letters."
+pattern = "Pattern"
+pattern-help = "Letters stand for themselves, \\d for any digit, {4} for four times. (?i) in front ignores capitals."
+group = "Group"
+group-help = "Work / Invoices is a subgroup of Work. A group that is missing is made."
+replace = "Replace with"
+replace-help = "$1 stands for what the first brackets found. Without a text, the match is removed."
+[say.rules-screen.format]
+text = "Text"
+html = "HTML"
+rtf = "RTF"
+image = "Images"
+files = "Files"
+rest = "Everything else"
+[say.rules-screen.ready-made]
+cards = "Card numbers"
+codes = "Codes of six digits"
+passwords = "Passwords with a label"
+passwords-also = "also in code"
+keys = "Common access keys"
+private-keys = "Private keys"
+accounts = "Bank account numbers (IBAN)"
+links = "Web links"
+links-group = "Links"
+prompts = "The $ before commands"
+quotes = "Curly quotes"
+spaces = "Spaces that do not break"
+[say.rules-screen.test]
+nothing = "Select a clip in the list to see what the rules would do with it."
+checking = "Checking…"
+saved = "This copy would be saved."
+saved-into = "This copy would be saved, in the group {group}."
+fewer = "This copy would be saved without {formats}, because of the rule “{rule}”."
+changed = "This copy would be saved, with its text changed by “{rule}”."
+fewer-changed = "This copy would be saved without {formats}, and with its text changed."
+left-out = "This copy would be left out, because of the rule “{rule}”."
+matched = "What matched: {text}"
+result = "the text that is saved"
+notes = "not checked"
+
+# The screen of the text tools.
+[say.text-tools]
+own = "your own"
+letters = "letters"
+spaces = "spaces and lines"
+paths = "paths and addresses"
+codes = "JSON and base64"
+nothing = "No tool has this in its name or description."
+hint = "Pick a tool to see what it makes of this text."
+empty = "This clip has no text to work on."
+original = "as it was copied"
+result = "the result"
+steps = "the steps"
+same = "unchanged"
+start = "only the start is shown"
+step = "Step {number}, “{tool}”: {reason}"
+unchanged = "Nothing was changed."
+name = "Name"
+name-hint = "for these steps"
+name-taken = "Another tool of your own has this name."
+add = "Add step"
+add-help = "The next tool you pick works on this result."
+back = "Take back"
+back-help = "Takes out the last step."
+remove = "Remove"
+remove-help = "Removes this tool of your own. No clip changes."
+save = "New clip"
+save-help = "Makes a new clip of the result. The clip it came from stays as it is."
+paste = "Paste"
+paste-help = "Pastes the result. The clip stays as it is."
+no-text = "That clip has no text, or is no longer there."
+not-saved = "The new clip could not be saved: {why}"
+not-split = "The text could not be split: {why}"
+split-here = "Split here"
+split-by = "Split at what? A pattern, for example a comma"
+slow = "Removing trackers took too long, so nothing was pasted."
+[say.text-tools.key]
+keep = "keep"
+paste = "paste"
+new-clip = "new clip"
+add-step = "add step"
+take-back = "take back"
+remove = "remove"
+[say.text-tools.lines]
+one = "{count} line"
+other = "{count} lines"
+[say.text-tools.characters]
+one = "{count} character"
+other = "{count} characters"
+[say.text-tools.error]
+json = "This is not valid JSON. Look at line {line}, character {column}."
+base64 = "This is not base64. Look at line {line}, character {column}."
+percent = "A % needs two hex digits after it. Look at line {line}, character {column}."
+path = "It is unclear how to read this path. Look at line {line}, character {column}."
+letters = "Line {line} would lose all its letters."
+not-text = "What this base64 holds is not text."
+deep = "This JSON has more than {limit} levels inside each other."
+large = "The result would be larger than {limit} MB."
+unknown = "There is no tool called “{step}”."
+
+[say.privacy]
+stays = "The clip stays in the history until Hoardling has pasted it."
+not-wiped = "A clip that was to go after one paste is still in the history: {why}."
+gone = "That clip is no longer there."
+failed = "This was not done: {why}."
+not-cleared = "The system clipboard was not emptied: {why}."
+skip-on = "The next copy is left out, if it comes within a minute."
+skipped = "The last copy was left out, as you asked."
+skip-ended = "The minute is over, so copies are recorded again."
+skip-paused = "Nothing is recorded during a pause, so there is no copy to leave out."
+skip-tray = "Hoardling: the next copy is left out"
+hide-on = "The text of the clips is hidden now."
+hide-off = "The text of the clips is shown again."
+
+[say.privacy.wipe-on]
+one = "The clip goes from the history for good once Hoardling has pasted it."
+other = "Each of the {count} clips goes from the history for good once Hoardling has pasted it."
+
+[say.privacy.wipe-off]
+one = "The clip stays in the history after a paste."
+other = "The {count} clips stay in the history after a paste."
+
+[say.screens]
+not-recording = "Nothing is recorded. The Hoardling icon says why."
+unread-settings = "Nothing is recorded, because your settings could not be read. Correct the file settings.toml and start Hoardling again, or choose “Record anyway” on the status screen."
+old-history = "The history was damaged, so this is a new one. The status screen can get your clips back."
+lost-history = "The history file was missing or empty, so this is a new history. The status screen can get your clips back from a copy made before an update."
+back = "back"
+close = "close"
+choose = "choose"
+nothing-fits = "Nothing fits what you typed."
+commands = "Find a command or setting"
+groups = "Find a group"
+text = "Find a text tool"
+settings = "Find a setting"
+keys = "Find a command"
+rules = "Rules for what is recorded"
+scripts = "Scripts"
+editor = "Edit"
+compare = "Compare"
+qr = "QR code"
+status = "Status"
+sync = "Sync"
+transfer = "Import, export and backups"
+unlock = "Encryption"
+
+[say.commands]
+name = "Commands"
+nothing = "No command or setting has that in its name or description. Try another word, or delete it to see every command."
+recent = "used last"
+about = "in the description"
+setting = "setting"
+
+[say.commands.key]
+run = "run"
+next = "go on"
+setting = "open the setting"
+
+[say.groups]
+search-in = "Search in “{group}”"
+no-clips = "No clips in this group"
+name = "Groups"
+find = "Find or make a group"
+find-only = "Find a group"
+empty = "Groups keep clips together. Type a name to make the first one."
+nothing = "No group has that in its name. Try another word."
+open = "open"
+new-clips = "new clips"
+open-and-new-clips = "open, new clips"
+collects = "New clips go into this group."
+field = "Name"
+field-text = "Up to {max} characters. Enter saves the name, Esc leaves everything as it was."
+hint = "Type a name"
+place = "in {path}"
+back = "Back"
+back-text = "Nothing changes."
+make = "Make the group"
+rename = "Rename"
+
+[say.groups.inside]
+one = "{count} group inside"
+other = "{count} groups inside"
+
+[say.groups.keep-clips]
+one = "Keep the clip"
+other = "Keep the clips"
+
+[say.groups.delete-clips]
+one = "Delete the clip too"
+other = "Delete the clips too"
+
+[say.groups.do]
+open = "Open"
+into = "Move it here"
+inside = "Make it in here"
+rename = "Rename it"
+move = "Move it"
+delete = "Delete it"
+collect = "Put new clips here"
+collect-nowhere = "Put new clips in no group"
+
+[say.groups.do.clips]
+one = "Move the clip here"
+other = "Move {count} clips here"
+
+[say.groups.key]
+open = "open"
+move = "move here"
+choose = "choose"
+rename = "rename"
+make = "make"
+delete = "delete"
+back = "back"
+
+[say.images]
+title = "Text from image"
+reading = "Reading the text in the picture. Press Esc to stop."
+stopped = "The picture is not read any further."
+busy = "Another picture is still being read. Wait for it to finish, or press Esc to stop it."
+text-saved = "The text in the picture was saved as a clip."
+text-not-saved = "The text in the picture was not saved."
+no-text = "No text was found in the picture."
+not-fetched = "The picture could not be taken from the history: {reason}."
+not-chosen = "No file could be chosen for the picture: {reason}."
+no-picture = "This clip holds no picture. Choose an image clip."
+no-language = "No language for reading text is installed. Open the system settings and add the language of the text under Language & Region."
+no-language-windows = "Windows has no language installed for reading text. Open Settings, Time & language, Language & region, and add the language of the text with its text recognition feature."
+not-readable = "This picture could not be read, or it is too large. Open it in a picture program, make it smaller and copy the picture again."
+not-read = "The text could not be read: {reason}. Try again."
+saved = "The picture was saved."
+exists = "A file of that name is already there. Choose another name, or replace it."
+folder = "There is a folder of that name. Choose another name for the picture."
+not-replaced = "The file could not be replaced. Close the program that has it open, or choose another name."
+not-saved = "The picture was not saved: {reason}. Check the folder and its free space, then try again."
+
+[say.system]
+icon-not-hidden = "The tray icon could not be hidden: {reason}"
+icon-not-shown = "The tray icon could not be shown: {reason}"
+newer = "Hoardling {version} is out. You can download it on the screen “{screen}”."
+newer-portable = "Hoardling {version} is out. Extract the new portable zip over the folder of this copy."
+downloaded = "Hoardling {version} is among your downloads as {file}. Open that file to install it."
+not-downloaded = "Hoardling {version} could not be downloaded: {reason}"
+
+# The screen that says what works and what does not.
+[say.status]
+title = "Status"
+all-well = "Everything works."
+all-but-win-v = "Everything works, but Win+V only after you sign in to Windows again."
+paused = "Recording is paused."
+starting = "Hoardling is still starting."
+not-done = "That did not work."
+copied = "Copied."
+next = "next"
+needs-attention = "Needs attention"
+quoted = "“{name}”"
+and = "{first} and {last}"
+settings-file = "the settings file"
+privacy-rule = "a privacy rule"
+hotkey-window = "The hotkey for the window"
+hotkey-for = "The hotkey for “{name}”"
+hotkey-keys = "The hotkey {keys}"
+reason = "Reason: {reason}"
+settings-reason = "Found in settings.toml: {reason}"
+report = "To report a fault, send the log and these facts. Neither holds anything from a clip. Send only the file log.txt, not the folder."
+report-no-log = "To report a fault, send these facts. They hold nothing from a clip."
+place = "The data folder is here: {path}"
+
+[say.status.faults]
+one = "One thing needs attention."
+other = "{count} things need attention."
+
+[say.status.faults-paused]
+one = "Recording is paused, and one thing needs attention."
+other = "Recording is paused, and {count} things need attention."
+
+# What does not work.
+[say.status.what]
+folder-was-open = "Until now, other accounts of this computer could open your data folder or a file in it. Hoardling has closed it."
+folder-open = "Other accounts of this computer can read your clips and make Hoardling start programs, because the data folder could not be closed to them."
+folder-open-drive = "Other accounts of this computer can read your clips and make Hoardling start programs, because the drive with the data folder cannot keep files private."
+folder-open-link = "Other accounts of this computer can read your clips and make Hoardling start programs, because the data folder is a link to another place, whose permissions Hoardling does not change."
+readable-copy = "Beside the encrypted history lies a readable copy of it, which Hoardling could not delete."
+no-history = "Nothing you copy is saved, because the history is locked."
+not-saved = "New copies are not saved, because writing to the history failed."
+not-saved-full = "New copies are not saved, because the drive with the history is full."
+not-saved-damaged = "New copies are not saved, because the history is damaged."
+not-saved-locked = "New copies are not saved, because another program keeps the history locked."
+not-saved-not-writable = "New copies are not saved, because Hoardling may not write to the history."
+damaged-in-use = "The history is damaged, so deleted clips may still be in its file, and some changes may fail."
+data-folder = "Hoardling cannot save in its data folder."
+records-without = "Hoardling records without {what}, so things you meant to leave out are saved."
+old-settings = "Hoardling could not read the old settings file and began a new one, so things you meant to leave out may be saved."
+rules-not-allowed = "The rules under {what} do nothing, because Hoardling is not allowed to look at other apps."
+settings = "Recording is paused, because {what} could not be read."
+settings-unread = "Hoardling could not read {what}."
+rules = "Recording is paused, because not all rules under {what} can be used."
+not-started = "Hoardling cannot watch the clipboard, so new copies are not saved."
+clipboard-busy = "Another program kept the clipboard open, so a copy was not saved."
+copy-not-read = "A copy could not be read from the clipboard, so it was not saved."
+missed-copy = "A copy was missed, so Hoardling started watching the clipboard again."
+settings-not-saved = "Your settings could not be saved, so the last change is gone after the next start."
+settings-not-saved-damaged = "Your settings could not be saved, because their file is damaged. So the last change is gone after the next start."
+damaged-history = "The history was damaged, so Hoardling set it aside and began a new one."
+lost-history = "The history file was missing or empty, so Hoardling began a new one."
+needs-permission = "Hoardling is not allowed to paste into other apps."
+elevated-target = "The app you pasted into runs as administrator, so the clip was copied but not pasted."
+no-target = "There was no window to paste into, so the clip was only copied."
+not-in-front = "The window did not come to the front, so the clip was only copied."
+hotkey-taken = "{hotkey} does not work: another program or hotkey already uses it."
+hotkey-reserved = "{hotkey} does not work: the system keeps it for itself."
+hotkey-not-a-key = "{hotkey} does not work: these keys cannot be a hotkey."
+hotkey-refused = "{hotkey} does not work: the system did not accept it."
+settings-partly = "Not all settings could be used."
+sync-port = "Other computers cannot send clips here, because port {port} could not be opened."
+login-not-set = "Start at login could not be set up."
+login-not-removed = "Hoardling still starts at login, because its entry could not be removed."
+login-other = "The login entry starts another copy of Hoardling or starts it in another way."
+login-off = "Your system has switched off start at login for Hoardling."
+login-unread = "Hoardling could not read its login entry and left it as it is."
+elevation-ended = "The administrator copy of Hoardling closed at once, so this one goes on without those rights."
+elevation-failed = "Windows could not start Hoardling as administrator, so it goes on without those rights."
+update-older = "The update server sent an older release than before, so it was not used."
+
+# What to do about it.
+[say.status.todo]
+folder-was-open = "Look through your settings, because someone may have changed them. Restart the computer once too, because a program that has a file open can still read it."
+folder-open = "Make your account the owner of the data folder, with everything in it."
+folder-open-drive = "Quit Hoardling, move the data folder to a drive with NTFS, and set HOARDLING_DATA to its new place. Without that, Hoardling starts with an empty history."
+folder-open-drive-portable = "Quit Hoardling and move the whole folder of this copy, with the program in it, to a drive with NTFS."
+folder-open-drive-portable-mac = "Quit Hoardling and move the whole folder of this copy, with the program in it, to the internal drive. If this drive has the format APFS, it is enough to turn off “Ignore ownership on this volume” in the Finder's info window for it."
+folder-open-drive-mac = "Quit Hoardling, move the data folder to the internal drive, and set HOARDLING_DATA to its new place. Without that, Hoardling starts with an empty history. If this drive has the format APFS, it is enough to turn off “Ignore ownership on this volume” in the Finder's info window for it."
+folder-open-link = "Remove the link, and Hoardling makes a folder there itself."
+readable-copy = "Quit programs that may have it open, such as a backup program, and start Hoardling again. It then tries again to delete {file} in the data folder."
+no-history = "Unlock it with its password."
+not-saved = "Quit Hoardling and start it again. If it happens again, report it with the log."
+not-saved-full = "Make room on that drive, then copy it again."
+not-saved-damaged = "Begin a new history. The clips that can still be read are copied into it. If some are missing after that, restore a backup."
+not-saved-locked = "Quit programs that work with that file, such as a backup program, then copy it again."
+not-saved-not-writable = "Check that you may write to the data folder and that its drive is connected, then copy it again."
+data-folder = "Check that you may write to it and that the drive is not full."
+records-without = "Correct the file settings.toml and start Hoardling again."
+old-settings = "Set again what is missing. The old file is {file} in the data folder, and this stays here until you delete it."
+rules-not-allowed = "Allow Hoardling under Accessibility in the system settings."
+settings = "Correct the file settings.toml and start Hoardling again, or choose to record anyway."
+settings-unread = "Correct the file settings.toml and start Hoardling again."
+rules = "Correct them in the settings."
+not-started = "Try again. If that does not help, quit Hoardling and start it again."
+clipboard-busy = "Copy it again."
+copy-not-read = "Copy it again."
+missed-copy = "Copy it again if it is not in the list."
+settings-not-saved = "Check that you may write to the data folder and that the drive is not full, then try again."
+settings-not-saved-damaged = "Correct the file settings.toml first and start Hoardling again. Then make the change once more."
+damaged-history = "Get your clips back from the old file. If some are missing after that, restore a backup. This stays here until the clips were copied, or until {file} is no longer in the data folder."
+lost-history = "Get your clips back from the copy that was made before an update. If some are missing after that, restore a backup. This stays here until the clips were copied, or until {file} is no longer in the data folder."
+needs-permission = "Allow Hoardling under Accessibility in the system settings."
+elevated-target = "Paste it with Ctrl+V."
+no-target = "Click where it belongs and paste it there."
+not-in-front = "Click that window and paste."
+hotkey = "Choose other keys in the settings."
+win-v = "Turn “{setting}” off and on again in the settings, then sign in to Windows again."
+settings-partly = "Correct the file settings.toml and start Hoardling again."
+sync-port = "Another program uses it, or Hoardling runs with sync in another account of this computer. Quit that one, then turn “{setting}” off and on again."
+login-not-set = "Turn “{setting}” on again in the settings."
+login-not-removed = "Remove it in the settings for startup apps of your computer."
+login-other = "Turn “{setting}” on to have it start this one. To remove the entry, turn it on and off again."
+login-other-mac = "To have it start this one, turn “{setting}” on in Hoardling from the Applications folder. To remove the entry, turn it on and off again there."
+login-off = "Allow it in the settings for startup apps of your computer."
+login-unread = "Turning “{setting}” on writes it again."
+login-unread-mac = "Turning “{setting}” on in Hoardling from the Applications folder writes it again."
+elevation-ended = "If this happens at every start, turn “{setting}” off in the settings."
+elevation-failed = "Quit Hoardling and start it again."
+update-older = "If this stays, look for a new version on the Hoardling project page."
+
+# What a person chose or should know, which is no fault.
+[say.status.choice]
+paused = "Recording is paused."
+paused-since = "Recording has been paused since {since}."
+administrator = "Hoardling runs as administrator."
+login-rights = "Hoardling started at login without administrator rights."
+declined = "You did not give Hoardling administrator rights."
+removable = "The history is on a removable drive."
+ended-early = "Hoardling ended the last time while it was still working on the history."
+
+[say.status.choice-todo]
+paused = "Nothing you copy is saved until you resume recording."
+administrator = "To be safe it therefore makes no scheduled backups, edits no clip in another program, and does not use your own paste keys in administrator windows."
+login-rights = "To paste into administrator windows, quit it and start it again."
+declined = "So it cannot paste into administrator windows. To allow it, quit it and start it again."
+removable = "Quit Hoardling before you take the drive out."
+ended-early = "The last copies and changes from then may be missing."
+
+# The damaged history that was set aside, and its clips.
+[say.status.old]
+running = "The clips of the old history are being copied into this one. You can go on working."
+not-along = "Its copy buffers and the hotkeys of its groups do not come along."
+private = "A copy that was marked as private could not be removed before, so it may be among them. Delete it in the list."
+failed = "Not all clips of the old history could be copied: {reason}."
+unreadable = "Nothing could be read from {file}. It stays in the data folder."
+unreadable-copy = "Nothing could be read from {file}. Hoardling deletes this copy later by itself."
+not-begun = "No new history was begun: {reason}."
+closed = "The damaged history is now {file}, but no new one could be opened: {reason}. Quit Hoardling and start it again."
+ask-empty = "This history is empty. Do you want the clips of the old one back?"
+leave = "Leave them out"
+leave-text = "The old file stays in the data folder, and Hoardling does not offer it again."
+leave-copy-text = "Hoardling does not offer the copy again, and deletes it later by itself."
+ask-delete = "Do you still need the old file?"
+keep = "Keep the old file"
+keep-text = "{file} stays in the data folder until you delete it there."
+keep-copy-text = "{file} is a copy from before an update. Hoardling deletes it later by itself."
+delete = "Delete the old file"
+delete-text = "It holds every clip, also those you have deleted. They cannot be brought back."
+deleted = "The old file is deleted."
+not-deleted = "{file} in the data folder could not be deleted: {reason}."
+
+[say.status.old.done]
+one = "{count} clip of the old history is in this one now."
+other = "{count} clips of the old history are in this one now."
+
+[say.status.old.lost]
+one = "{count} clip could not be read whole."
+other = "{count} clips could not be read whole."
+
+[say.status.old.delete-lost]
+one = "Delete the old file with {count} clip that was not copied whole"
+other = "Delete the old file with {count} clips that were not copied whole"
+
+[say.status.fact]
+recording = "Recording"
+history = "History"
+backup = "Last backup"
+sync = "Sync"
+win-v = "Win+V"
+version = "Version"
+
+[say.status.value]
+asking = "being looked up"
+unknown = "could not be looked up"
+recording-on = "on"
+history = "{clips}, {size}"
+history-locked = "locked"
+no-backup = "none yet"
+backup-off = "none, because “{setting}” is off"
+backup-old = "{age}, and “{setting}” is off"
+backup-overdue = "{age}, so a new one is overdue"
+sync-off = "off"
+sync-on = "on"
+sync-administrator = "off while Hoardling runs as administrator"
+sync-cut = "on, but nothing is sent automatically, because “{setting}” could not be read whole"
+win-v-later = "works after you sign in to Windows again"
+version-newest = "{version}, the newest"
+version-newer = "{version}, and {newer} is out"
+version-newer-portable = "{version}, and {newer} is out. Extract the new portable zip over the folder of this copy."
+version-soon = "{version}. Hoardling looks for a newer one within a day."
+version-off = "{version}, not compared with the newest, because “{setting}” is off"
+version-unknown = "{version}, not compared with the newest"
+version-failed = "{version}, but looking for a newer one failed. It is tried again later."
+
+[say.status.act]
+folder = "Open the data folder"
+setting = "Open the setting"
+keys = "Choose other keys"
+record-anyway = "Record anyway"
+try-again = "Try again"
+save-again = "Try again"
+rescue = "Get my clips back"
+new-history = "Begin a new history"
+allow = "Ask for permission"
+resume = "Resume recording"
+download = "Download it"
+log = "Open the folder with the log"
+copy = "Copy the facts"
+
+[say.status.act-text]
+folder = "Shows {file} in the data folder."
+setting = "Shows this setting."
+keys = "Shows the list of keys."
+record-anyway = "Records everything, also from the apps you left out, until you start Hoardling again."
+record-anyway-partly = "Records without {what}, until you start Hoardling again."
+try-again = "Starts watching the clipboard again."
+save-again = "Writes the settings into their file again."
+rescue = "Copies the clips that can still be read into this history. The old file stays as it is."
+new-history = "Sets the damaged history aside, begins a new one and copies the clips that can still be read into it."
+allow = "Asks the system, which shows where to allow it."
+resume = "Saves what you copy from now on."
+download = "Checks that it is genuine. Nothing is installed by itself."
+log = "Shows the file log.txt. Next to it lies your whole history."
+copy = "Version, system, states and the last lines of the log, as text."
+
+[say.setup]
+option-shift-v = "Option+Shift+V"
+alt-shift-v = "Alt+Shift+V"
+return = "Return"
+enter = "Enter"
+use-the-menu-bar-only = "Use the menu bar only"
+use-the-tray-icon-only = "Use the tray icon only"
+menu-bar-only = "Menu bar only"
+tray-only = "Tray only"
+inset = "Inset"
+menu = "Menu"
+still = "Still"
+glide = "Glide"
+sheet = "Sheet"
+workbench = "Workbench"
+see-ten-clips-in-a = "See ten clips in a small window."
+small-with-the-numbers-that = "Small, with the numbers that paste always in view."
+find-your-latest-copy-just = "Find your latest copy just above the search field."
+read-the-first-few-lines = "Read the first few lines right in the list."
+read-the-whole-clip-before = "Read the whole clip before you paste it."
+groups-clips-and-preview-side = "Groups, clips and preview side by side."
+look = "Look"
+previous-look = "Previous look"
+next-look = "Next look"
+colour = "Colour"
+default = "Default"
+indigo = "Indigo"
+teal = "Teal"
+pine = "Pine"
+yellow = "Yellow"
+rust = "Rust"
+red = "Red"
+plum = "Plum"
+violet = "Violet"
+system = "System"
+custom = "Custom…"
+clip-marks = "Clip marks"
+symbols = "Symbols"
+paper-slips = "Paper slips"
+how-will-you-open-hoardling = "How will you open Hoardling?"
+win-v-will-open-hoardling = "Win+V will open Hoardling instead of Windows clipboard history."
+press-your-own-shortcut-or = "Press your own shortcut or use the suggestion."
+esc-use-suggestion = "Esc   Use suggestion"
+suggested-shortcut = "Suggested shortcut"
+continue = "Continue"
+use-shortcut = "Use shortcut"
+choose-a-look-for-hoardling = "Choose a look for Hoardling"
+start-when-i-sign-in = "Start when I sign in"
+import-your-clips-from-ditto = "Import your clips from Ditto"
+hoardling-keeps-what-you-copy = "Hoardling keeps what you copy on this device and skips copies that password managers mark as private."
+start = "Start"
+of = " of "
+use = "Use {key}"
+change = "Change"
+hold = "Keep holding {key} and press another key."
+taken = "Another app uses {key}. Press other keys."
+invalid = "Choose another shortcut."
+sample = "Could we move Thursday’s call to 3 pm? The room is booked until half past two."
+colour-code = "Enter a colour in the form #006C71."
+meeting = "Meeting notes"
+apply = "Apply"
+save = "Settings could not be saved. Check the folder and try again."
+mode = "Light or dark"
+light = "Light"
+dark = "Dark"
+ctrl = "Ctrl"
+shift = "Shift"
+
+[say.paste]
+copied = "Copied."
+gone = "That clip is no longer there."
+nothing = "Not pasted, because there is nothing in it to paste."
+replaced = "Not pasted, because another program changed the clipboard meanwhile."
+not-pasted = "Not pasted: {why}."
+not-copied = "Not copied: {why}."
+not-changed = "Not changed: {why}."
+only-copied = "Copied, but not pasted: {why}."
+perhaps-pasted = "Copied, but perhaps not pasted: {why}."
+keys-held = "Copied, but not pasted, because the keys were still held down. Let go of them and paste again."
+no-enter = "Pasted, but Enter was not pressed: {why}."
+no-cursor = "Pasted, but the cursor was not moved to its place: {why}."
+cursor-stays = "Pasted, but the cursor stays at the end, because the arrow keys would not lead to its place."
+left-out = "Left out, because there was nothing in it to paste: {count}."
+how-far = "Pasted {done} of {all} clips."
+only-one = "This works with one clip at a time."
+lined-up = "Clips in line: {count}. “{next}” pastes one after another."
+no-line = "No clip is in line. Choose some and use “Paste one after another” first."
+line-over = "The line is finished."
+passed-over = "Clips that could not be pasted and were passed over: {count}."
+missed = "The next clip was missed: {why}."
+template-on = "From now on the placeholders are filled in when you paste."
+template-off = "From now on the text is pasted as it stands."
+ask = "{name}?"
+ask-use = "Use “{text}”"
+ask-empty = "Leave it empty"
+type-ask = "Type the clip?"
+type-yes = "Type it"
+type-no = "Do not type it"
+type-enters = "It has line breaks, and each of them presses Enter. That can send a message or run a command."
+nothing-to-type = "This clip has no text to type."
+not-typed = "Nothing was typed: {why}."
+not-typed-unasked = "Nothing was typed, because the filled template takes long to type or has line breaks, which press Enter. Paste it instead."
+typing-stopped = "Typing was stopped, so not all of the text is there."
+typing-refused = "The clip could not be typed: {why}."
+administrator-ask = "This window belongs to a program that runs as administrator. Paste into it?"
+administrator-yes = "Paste into it"
+administrator-no = "Do not paste"
+no-path = "This clip has no path to a file on this computer."
+not-opened = "Not opened: {why}."
+no-programs = "Hoardling runs as administrator and does not start other programs. Quit it and start it without administrator rights to use them."
+
+[say.paste.type-long]
+one = "Typing it takes about {count} minute, and that window has to stay in front."
+other = "Typing it takes about {count} minutes, and that window has to stay in front."
+
+[say.paste.blocked]
+needs-permission = "Copied, but Hoardling may not press Cmd+V for you until it has the Accessibility permission."
+elevated-target = "Copied, but that window runs as administrator, so press Ctrl+V there yourself."
+no-target = "Copied, but there is no window to paste into, so paste it yourself."
+not-in-front = "Copied, but not pasted, because that window was not in front. Paste it yourself."
+
+[say.paste.why]
+late = "it took too long. Try again"
+moved = "another window was chosen meanwhile. Try again"
+closed = "the window of Hoardling was closed meanwhile. Try again"
+other-history = "another history was opened meanwhile"
+empty = "there is nothing in it"
+template-changed = "the template asks for something else by now. Try again"
+clipboard-not-read = "the template needs the text on the clipboard, and that is too large or could not be read"
+needs-permission = "Hoardling does not have the Accessibility permission"
+elevated-target = "that window runs as administrator"
+no-target = "there is no window for it"
+not-in-front = "that window was not in front"
+target-changed = "another window was chosen meanwhile"
+replaced = "something else was copied meanwhile"
+ended = "the line was replaced by another one"
+keys-held = "the keys were still held down"
+
+[say.history]
+no-clip = "No clip is chosen. Choose a clip first."
+undo-off = "Undo is off, so deleted clips cannot be brought back."
+none-waiting = "There are no deleted clips waiting to be removed."
+nothing-to-clear = "There is nothing to clear. Every clip is kept, pinned, in a group or has a hotkey."
+delete-stays = "All other clips stay."
+clear-stays = "Clips that are kept, pinned, in a group or have a hotkey stay."
+no-undo = "This cannot be undone."
+forget-stays = "The clips in the list stay. Backups and exports made earlier still hold the deleted ones."
+group-back = "The deleted group is back."
+nothing-to-undo = "There is nothing to bring back."
+pinned-top-already = "The clip is already pinned to the top."
+pinned-bottom-already = "The clip is already pinned to the bottom."
+not-pinned = "No chosen clip is pinned."
+kept-only-on = "Only kept and pinned clips are shown. Use the command again to see all."
+kept-only-off = "All clips are shown."
+kept-first-on = "Kept clips are listed first."
+kept-first-off = "Kept clips are listed in their usual place."
+expiry-never = "Never"
+expires-now = "Expires now"
+time-empty = "Type a time, such as “3 days” or “2 h”."
+time-unknown = "That is not a time. Type a whole number and a unit, such as “3 days” or “2 h”."
+time-m = "“m” can mean minutes or months. Type “min” for minutes, or use days or weeks."
+time-zero = "The time has to be at least one minute."
+time-long = "That is too far ahead. Use at most 3650 days."
+one-clip = "Choose one clip for this."
+clip-gone = "That clip is not in the history any more."
+paste-moves-up-on = "A pasted clip now moves to the top."
+paste-moves-up-off = "A pasted clip now stays where it is."
+open-on-last = "The window now opens on the clip you used last."
+open-on-newest = "The window now opens on the newest clip."
+cancel = "Cancel"
+delete-for-good = "Delete for good"
+title-to = "Set the title “{title}”"
+title-remove = "Remove the title"
+title-set = "Title saved."
+title-removed = "Title removed."
+original-back = "The original is back."
+no-original = "This clip has no other original: its text was not cleaned."
+
+[say.history.delete-ask]
+one = "Delete {count} clip?"
+other = "Delete {count} clips?"
+
+[say.history.clear-ask]
+one = "Clear the history and delete {count} clip?"
+other = "Clear the history and delete {count} clips?"
+
+[say.history.forget-ask]
+one = "Remove {count} deleted clip from the history file for good? It cannot be brought back."
+other = "Remove {count} deleted clips from the history file for good? They cannot be brought back."
+
+[say.history.deleted-back]
+one = "{count} clip deleted, {key} brings it back."
+other = "{count} clips deleted, {key} brings them back."
+
+[say.history.deleted-command]
+one = "{count} clip deleted, “Undo delete” brings it back."
+other = "{count} clips deleted, “Undo delete” brings them back."
+
+[say.history.deleted]
+one = "{count} clip deleted."
+other = "{count} clips deleted."
+
+[say.history.brought-back]
+one = "{count} clip brought back."
+other = "{count} clips brought back."
+
+[say.history.forgotten]
+one = "{count} deleted clip removed for good."
+other = "{count} deleted clips removed for good."
+
+[say.history.kept]
+one = "{count} clip kept."
+other = "{count} clips kept."
+
+[say.history.unkept]
+one = "{count} clip no longer kept."
+other = "{count} clips no longer kept."
+
+[say.history.pinned-top]
+one = "{count} clip pinned to the top."
+other = "{count} clips pinned to the top."
+
+[say.history.pinned-bottom]
+one = "{count} clip pinned to the bottom."
+other = "{count} clips pinned to the bottom."
+
+[say.history.unpinned]
+one = "{count} clip unpinned, pin it again to hold it in place."
+other = "{count} clips unpinned, pin them again to hold them in place."
+
+[say.history.expiry-after-minutes]
+one = "After {count} minute"
+other = "After {count} minutes"
+
+[say.history.expiry-after-hours]
+one = "After {count} hour"
+other = "After {count} hours"
+
+[say.history.expiry-after-days]
+one = "After {count} day"
+other = "After {count} days"
+
+[say.history.expires-minutes]
+one = "Expires in {count} minute"
+other = "Expires in {count} minutes"
+
+[say.history.expires-hours]
+one = "Expires in {count} hour"
+other = "Expires in {count} hours"
+
+[say.history.expires-days]
+one = "Expires in {count} day"
+other = "Expires in {count} days"
+
+[say.history.expiry-set]
+one = "{count} clip will expire."
+other = "{count} clips will expire."
+
+[say.history.expiry-removed]
+one = "{count} clip no longer expires at a set time."
+other = "{count} clips no longer expire at a set time."

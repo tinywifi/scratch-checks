@@ -1,0 +1,306 @@
+import { Button, CheckBox, ComboBox } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Keys, Label } from "parts.slint";
+import { Start, Looks } from "look.slint";
+
+component Action inherits FocusScope {
+    in property <string> title;
+    in property <color> ink: Theme.focus;
+    in property <color> fill;
+    in property <color> ring: Theme.focus;
+    in property <length> size: 15px * Theme.scale;
+    in property <bool> primary;
+    in property <bool> toggle;
+    in property <bool> centered;
+    callback invoke();
+    property <length> unit: Theme.scale * 1px;
+    in property <color> track: ink;
+    property <length> lead: primary ? 18 * unit : toggle ? 49px : 0px;
+    out property <length> natural: caption.preferred-width + lead + (primary ? 74 * unit : 0px);
+    width: natural;
+    height: primary ? 42 * unit : max(32px, size + 12px);
+    accessible-role: button;
+    accessible-label: title;
+
+    accessible-action-default => { root.invoke(); }
+    key-pressed(e) => {
+        if !Keys.press(e) { return reject; }
+        if !e.repeat { root.invoke(); }
+        return accept;
+    }
+    Rectangle {
+        background: root.fill;
+        border-radius: 8px;
+        border-width: root.primary ? Theme.accent-border : 0px;
+        border-color: Theme.outline-ink;
+    }
+    if self.has-focus: Rectangle {
+        width: parent.width + 10px; height: parent.height + 10px;
+        border-width: 2px; border-color: root.ring; border-radius: 12px;
+    }
+    if toggle: Rectangle {
+        x: 0; width: 38px; height: 21px; border-radius: 11px;
+        background: Start.login ? Theme.accent : transparent;
+        border-width: Start.login && Theme.outline ? 2px : 1.5px;
+        border-color: Start.login && Theme.outline ? Theme.outline-ink : root.track;
+        Rectangle {
+            x: Start.login ? 21px : 4px; width: 13px; height: 13px; border-radius: 7px;
+            background: Start.login ? Theme.on-accent : root.track;
+        }
+    }
+    caption := Label {
+        accessible-role: none;
+        x: root.lead;
+        width: parent.width - self.x - (root.primary ? 65 * root.unit : 0px);
+        horizontal-alignment: root.centered ? center : left;
+        text: root.title; font-size: root.size; font-weight: root.toggle ? 400 : 600; color: root.ink;
+    }
+    if primary: Rectangle {
+        x: parent.width - 62 * root.unit;
+        width: 50 * root.unit; height: 24 * root.unit; border-radius: 4px;
+        border-width: 1px; border-color: root.ink.transparentize(30%);
+        Label {
+            accessible-role: none;
+            text: Start.enter; font-size: 13 * root.unit; horizontal-alignment: center; color: root.ink;
+        }
+    }
+    TouchArea { clicked => { root.focus(); root.invoke(); } }
+}
+
+component Cap inherits Rectangle {
+    in property <string> name;
+    in property <bool> last;
+    in property <bool> down;
+    in property <length> unit;
+    callback edit();
+    accessible-role: button;
+    accessible-label: name;
+    accessible-action-default => { root.edit(); }
+    border-radius: 16px;
+    property <bool> themed: Theme.hc || Theme.dyed || Theme.file.active;
+    background: themed ? (last ? Theme.focus : Theme.control-line) : last ? #314d66 : #97acbf;
+    Rectangle {
+        y: root.down ? 7px : 0px; height: parent.height - 10px; border-radius: 16px;
+        background: root.themed ? (root.last ? Theme.accent : Theme.sheet) : root.last ? #547590 : white;
+        border-color: root.themed ? (root.last ? Theme.outline-ink : Theme.control-line) : root.last ? #314d66 : #7690a6; border-width: 2px;
+        if root.last && !Theme.hc && root.name.character-count == 1: Rectangle {
+            clip: true; border-radius: 16px;
+            for pos in [{a:12,b:13},{a:83,b:24},{a:14,b:67},{a:69,b:71}]: Rectangle {
+                x: pos.a * parent.width / 104; y: pos.b * parent.height / 90;
+                width: 14px; height: 14px; border-radius: 7px; background: root.themed ? Theme.on-accent : #efdfc5;
+            }
+        }
+        Label {
+            accessible-role: none;
+            text: root.name;
+            font-size: (root.last ? (root.name.character-count > 3 ? 18 : 42)
+                : root.name.character-count > 5 ? 26 : 34) * root.unit;
+            font-weight: 600;
+            color: root.themed ? (root.last ? Theme.on-accent : Theme.text) : root.last ? white : #314d66;
+            horizontal-alignment: center;
+        }
+    }
+    TouchArea { clicked => { root.edit(); } }
+}
+
+component Shortcut inherits Rectangle {
+    public function open() { use.focus(); }
+    property <bool> waiting: Start.held.length > 0;
+    property <bool> retry: waiting || !Start.error.is-empty;
+    property <int> count: waiting ? Start.held.length + 1 : Start.caps.length;
+    property <length> u: 1px * Theme.scale;
+    property <length> gap: max(4px, min(38px, (self.height - 65px - heading.height - prompt.height
+        - caps.height - hint.height - use.height - tray.height - 64px) / 4));
+    property <color> fine: Theme.focus;
+    property <color> dim: Theme.hc || Start.dark ? Theme.quiet : #415872;
+    background: Theme.hc || Start.dark ? Theme.sheet : #f2f6fa;
+
+    bundle := Image {
+        y: root.gap + 1px; width: min(65px, root.gap + 27px); height: self.width;
+        source: @image-url("../../../packaging/icon/hoardling.iconset/icon_256x256.png");
+    }
+    heading := Text {
+        y: bundle.y + bundle.height + 9px; height: max(42px, self.preferred-height);
+        text: Start.say("how-will-you-open-hoardling");
+        font-size: min(27 * root.u, root.width / 15); font-weight: 600;
+        color: Theme.hc || Start.dark ? Theme.text : #233e57;
+        horizontal-alignment: center; vertical-alignment: center;
+    }
+    prompt := Text {
+        y: heading.y + heading.height + 6px; height: max(26px, self.preferred-height);
+        width: root.width - 32px; wrap: word-wrap;
+        text: root.waiting ? Start.with-key("hold", Start.held[0])
+            : !Start.error.is-empty ? Start.error
+            : Start.takeover ? Start.say("win-v-will-open-hoardling")
+            : Start.say("press-your-own-shortcut-or");
+        color: !root.waiting && !Start.error.is-empty ? (Theme.hc || Start.dark ? Theme.danger : #a11c36) : root.dim;
+        horizontal-alignment: center; vertical-alignment: center; font-size: 16 * root.u;
+        accessible-live-region: polite;
+    }
+    caps := Rectangle {
+        property <length> unit: min(root.u, (parent.width - 32px) / (max(1, root.count - 1) * 156 + 104));
+        y: prompt.y + prompt.height + max(6px, root.gap - 4px);
+        height: 100px;
+        width: (root.count == 2 ? 254 : (root.count - 1) * 156 + 92) * unit;
+        for i in root.count: Cap {
+            last: i == root.count - 1;
+            name: root.waiting ? (self.last ? "…" : Start.held[i]) : Start.caps[i];
+            down: root.waiting ? !self.last : Start.takeover || Start.free;
+            x: self.last ? parent.width - self.width : (i == 0 ? 0 : i * 156 - 12) * caps.unit;
+            width: (self.last ? 104 : i == 0 ? 128 : 140) * caps.unit;
+            unit: caps.unit;
+            edit => { keyboard.show(); }
+        }
+    }
+    keyboard := PopupWindow {
+        width: min(root.width - 16px, 400px * Theme.scale);
+        x: (root.width - self.width) / 2; y: prompt.y;
+        VerticalLayout {
+            padding: Theme.gap; spacing: Theme.gap;
+            HorizontalLayout {
+                ctrl := CheckBox { text: Start.say("ctrl"); }
+                alt := CheckBox { text: Keys.is-mac ? "Option" : "Alt"; checked: true; }
+                shift := CheckBox { text: Start.say("shift"); checked: true; }
+                meta := CheckBox { text: Keys.is-mac ? "Cmd" : "Win"; }
+            }
+            key := ComboBox {
+                model: ["A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z","0","1","2","3","4","5","6","7","8","9","F1","F2","F3","F4","F5","F6","F7","F8","F9","F10","F11","F12"];
+                current-index: 21;
+            }
+            Button {
+                text: Start.say("apply");
+                clicked => {
+                    Start.edit-key((ctrl.checked ? "Ctrl+" : "") + (alt.checked ? "Alt+" : "")
+                        + (shift.checked ? "Shift+" : "") + (meta.checked ? "Cmd+" : "") + key.current-value);
+                    keyboard.close();
+                }
+            }
+        }
+    }
+    hint := Label {
+        y: caps.y + caps.height + min(16px, root.gap);
+        height: max(26px, self.preferred-height);
+        text: root.retry ? Start.say("esc-use-suggestion") : Start.takeover || Start.free ? "" : Start.say("suggested-shortcut");
+        color: root.dim; font-size: 15 * root.u; horizontal-alignment: center;
+    }
+    use := Action {
+        y: hint.y + hint.height + max(8px, root.gap - 2px);
+        width: max((root.retry ? 224 : 198) * root.u, self.natural + 12px);
+        primary: true;
+        title: root.retry ? Start.with-key("use", Start.suggestion) : Start.takeover || Start.free ? Start.say("continue") : Start.say("use-shortcut");
+        fill: Theme.accent;
+        ink: Theme.on-accent;
+        ring: root.fine;
+        invoke => { Start.use-shortcut(root.retry); }
+    }
+    tray := Action {
+        width: min(parent.width - 24px, 300 * root.u);
+        centered: true;
+        y: use.y + use.height + clamp(root.gap, 12px, 21px);
+        title: Start.without; ink: root.fine; ring: root.fine;
+        invoke => { Start.no-shortcut(); }
+    }
+}
+
+component Chooser inherits Rectangle {
+    public function open() { looks.open(); }
+    property <length> u: Theme.scale * 1px;
+    property <color> ink: Theme.hc ? Theme.text : Start.dark ? #f5faf6 : #182b25;
+    property <color> dim: Theme.hc ? Theme.quiet : Start.dark ? #bfcec9 : #485e57;
+    out property <length> minimum: looks.y + looks.minimum;
+    callback reveal(bool);
+    property <bool> compact: self.width < 630 * u;
+    property <length> pad: compact ? 14px : 30px;
+    background: Theme.hc ? Theme.sheet : Start.dark ? #182620 : #f8faf7;
+
+    Image {
+        x: root.pad - 6px; y: 15px; width: 36px; height: 36px;
+        source: @image-url("../../../packaging/icon/hoardling.iconset/icon_256x256.png");
+    }
+    Label {
+        x: root.pad + 39px; y: 9px; height: max(44px, self.preferred-height);
+        text: Start.say("choose-a-look-for-hoardling"); color: root.ink; font-size: 23 * root.u; font-weight: 600;
+    }
+    looks := Looks {
+        y: root.compact ? change.y + change.height + 6px : 58px;
+        height: parent.height - self.y;
+        ink: root.ink; dim: root.dim;
+        reveal(bottom) => { root.reveal(bottom); }
+        footer: privacy.height + (root.compact ? 8px : 16px) + 12px + login.height
+            + (root.compact && Start.ditto ? login.height + 6px : 0px);
+    }
+    login := Action {
+        x: root.pad; y: privacy.y - self.height - 5px - (root.compact && Start.ditto ? self.height + 6px : 0px);
+        accessible-role: switch;
+        accessible-checked: Start.login;
+        changed has-focus => { if self.has-focus { root.reveal(true); } }
+        toggle: true; track: root.dim; title: Start.say("start-when-i-sign-in"); ink: root.ink;
+        invoke => { Start.set-login(!Start.login); }
+    }
+    if Start.ditto: Action {
+        x: root.compact ? root.pad : max(315px, login.x + login.width + 24px);
+        y: root.compact ? login.y + login.height + 6px : login.y;
+        changed has-focus => { if self.has-focus { root.reveal(true); } }
+        title: Start.say("import-your-clips-from-ditto");
+        invoke => { Start.import-ditto(); }
+    }
+    privacy := Text {
+        x: root.pad; y: parent.height - self.height - (root.compact ? 8px : 16px);
+        height: max(48px, self.preferred-height);
+        width: parent.width - launch.width - 2 * root.pad - 25px;
+        color: root.dim; font-size: 14 * root.u; wrap: word-wrap; vertical-alignment: center;
+        text: Start.error.is-empty ? Start.say("hoardling-keeps-what-you-copy") : Start.error;
+        accessible-live-region: polite;
+    }
+    launch := Action {
+        x: parent.width - self.width - root.pad;
+        y: parent.height - (root.compact ? self.height + 12px : 84px);
+        width: 170 * root.u;
+        primary: true; fill: Theme.accent; ink: Theme.on-accent;
+        changed has-focus => { if self.has-focus { root.reveal(true); } }
+        title: Start.say("start");
+        invoke => { Start.start(); }
+    }
+    change := Action {
+        x: parent.width - self.width - root.pad;
+        y: root.compact ? 9px + max(44px, 30 * root.u) : 12px;
+        height: max(40px, 19 * root.u);
+        changed has-focus => { if self.has-focus { root.reveal(false); } }
+        size: 14 * root.u;
+        title: (Start.shortcut.is-empty ? Start.tray : Start.shortcut) + "    " + Start.say("change");
+        invoke => { Start.back(); }
+    }
+}
+
+export component StartScreen inherits FocusScope {
+    focus-on-tab-navigation: false;
+    focus-on-click: false;
+    capture-key-pressed(e) => {
+        if e.text == Key.Escape && Keys.alone(e) && !Start.choosing {
+            if !e.repeat { Start.back(); }
+            return accept;
+        }
+        if !Start.choosing && (e.modifiers.control || e.modifiers.alt || e.modifiers.meta) {
+            return accept;
+        }
+        return reject;
+    }
+    key-pressed(e) => {
+        if e.text == Key.Escape && Keys.alone(e) {
+            if !e.repeat { Start.back(); }
+            return accept;
+        }
+        return reject;
+    }
+    capture-key-released(e) => { return Start.choosing ? reject : accept; }
+    if !Start.choosing: Shortcut { init => { self.open(); } }
+    if Start.choosing: page := Flickable {
+        content-width: self.width;
+        content-height: max(self.height, chooser.minimum);
+        chooser := Chooser {
+            width: page.width; height: page.content-height;
+            init => { self.open(); }
+            reveal(bottom) => { page.content-y = bottom ? page.height - page.content-height : 0px; }
+        }
+    }
+}

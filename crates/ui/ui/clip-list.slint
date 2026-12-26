@@ -1,0 +1,271 @@
+import { Theme, LookName } from "theme.slint";
+import { ScrollMark } from "list.slint";
+import { ClipRow, Clips, Preview } from "clips.slint";
+
+// What every row has to know of its list.
+struct Room {
+    width: length,
+    height: length,
+    step: length,
+    extra: length,
+    // What something else covers at the upper and the lower edge.
+    over: length,
+    under: length,
+}
+
+// Only the chosen look exists, so there is one list at a time.
+global Built {
+    // How many rows the list has built so far, and the same once they have their place.
+    in-out property <int> rows;
+    in-out property <int> placed;
+}
+
+// The list of clips in every look. Its `for` has a Slot, and the look draws the row in it. The compiler
+// builds only the visible rows of a component that has this name and these members.
+export component ListView inherits Flickable {
+    out property <length> visible-width: self.width;
+    out property <length> visible-height: self.height;
+    // How high a row is, and how much higher the selected one.
+    in property <length> step: Theme.row;
+    in property <length> extra;
+    // The rows of a page that stay in sight on the next one.
+    in property <int> overlap: 1;
+    // How much of the rows a notice covers. Those rows get no digit.
+    in property <length> over;
+    in property <length> under;
+    out property <Room> room: { width: self.width, height: self.height, step: self.step, extra: self.extra, over: self.over, under: self.under };
+
+    mouse-drag-pan-enabled: false;
+    // While digits stand at the rows, the rows stay where they are.
+    interactive: !Clips.question && !Clips.control-held;
+    accessible-role: list;
+    accessible-label: @tr("Clips");
+    accessible-item-count: Clips.rows.length;
+    flicked => { Clips.leave-selection(); }
+
+    property <int> built: Built.rows;
+    changed built => {
+        Built.placed = Built.rows;
+        Clips.asked += 1;
+        // Until now nobody knew how high the new ones are.
+        self.follow();
+    }
+
+    property <int> page: max(1, floor((self.height - self.extra) / self.step) - self.overlap);
+    changed page => {
+        Clips.page = self.page;
+        self.follow();
+    }
+    // A picture is higher than other clips.
+    changed extra => { self.follow(); }
+    // A notice took room or gave it back, and a selection in sight stays there.
+    property <length> before: 0px;
+    property <length> now: self.height;
+    changed now => {
+        let rows = floor(abs(self.now - self.before) / self.step);
+        self.before = self.now;
+        if Clips.follow || (rows > 0 && Clips.selected >= Clips.first-row - rows && Clips.selected <= Clips.last-row + rows) {
+            self.show-selection();
+        }
+    }
+    // Counted from the other end, every row has another number.
+    property <int> count: Clips.rows.length;
+    changed count => { Clips.asked += 1; }
+    property <int> reveals: Clips.reveals;
+    changed reveals => { self.show-selection(); }
+    init => {
+        self.before = self.height;
+        Clips.page = self.page;
+        self.show-selection();
+    }
+
+    public function ensure-row-visible(row: int, behavior: ScrollBehavior) { }
+
+    function follow() {
+        if Clips.follow {
+            self.show-selection();
+        }
+    }
+
+    function show-selection() {
+        let last = Clips.rows.length - 1;
+        let at = Clips.newest-at-bottom ? last - Clips.selected : Clips.selected;
+        // Only the last call counts for rows that are not built yet. They are higher or lower than it
+        // thinks, and a call for a row that seems to be in sight takes back the one before.
+        if self.height < 3 * self.step + self.extra {
+            self.ensure-row-visible(at, ScrollBehavior.instant);
+        } else {
+            // The rows beside it stay in view too, so that the selection keeps clear of both edges.
+            self.ensure-row-visible(max(at - 1, 0), ScrollBehavior.instant);
+            self.ensure-row-visible(min(at + 1, last), ScrollBehavior.instant);
+        }
+        Clips.asked += 1;
+    }
+
+    // Something above a clicked row became lower. The row stays under the pointer if the list can scroll
+    // that far.
+    public function fold(by: length) {
+        self.content-y = min(0px, self.content-y + by);
+    }
+
+    @children
+}
+
+// One row of the list with the room around it, for headings.
+export component Slot inherits Rectangle {
+    // Counted from the top of the list.
+    in property <int> place;
+    in property <ClipRow> data;
+    in property <Room> list;
+    // How far the list is scrolled.
+    in property <length> offset;
+    in property <length> above;
+    in property <length> below;
+    in property <length> side;
+    // At the right, where a click is for the scroll mark behind the row.
+    in property <length> gutter;
+    in property <string> label: Clips.label-of(root.data);
+    in property <string> note;
+    callback folded(by: length);
+
+    out property <int> index: Clips.newest-at-bottom ? Clips.rows.length - 1 - root.place : root.place;
+    out property <bool> selected: root.index == Clips.selected;
+    out property <bool> pointed: touch.has-hover;
+    // The digit that pastes it. The menu always shows them.
+    out property <string> number: (Theme.look == LookName.menu || (Clips.control-held && Clips.numbered))
+        && root.index >= Clips.first-row && root.index <= Clips.last-row && root.index - Clips.first-row < Clips.row-keys.length
+        ? Clips.row-keys[root.index - Clips.first-row] : "";
+    // Counted from the upper edge of the list, where a new row is until the list has placed it.
+    out property <length> top: self.y + root.offset;
+    out property <length> bottom: self.top + entry.y + entry.height;
+
+    width: root.list.width;
+    height: root.above + entry.height + root.below;
+
+    property <length> end: self.top + self.height;
+    property <int> serial;
+    property <bool> placed: Built.placed >= self.serial;
+    // The rows at both edges know whether they are cut there. A pixel does not count.
+    property <length> floor: root.list.height - root.list.under;
+    property <int> first: self.placed && self.top < root.list.over + 0.5px && self.end > root.list.over - 0.5px ? (self.top + entry.y > root.list.over - 1px ? root.place : root.place + 1) : -1;
+    property <int> last: self.placed && self.top < self.floor + 0.5px && (self.end > self.floor - 0.5px || root.place == Clips.rows.length - 1) ? (self.bottom < self.floor + 1px ? root.place : root.place - 1) : -1;
+    init => {
+        Built.rows += 1;
+        self.serial = Built.rows;
+    }
+    changed first => { self.note-edges(); }
+    changed last => { self.note-edges(); }
+    // One that gives its place up later than the next one takes it leaves the old number.
+    property <int> asked: Clips.asked;
+    changed asked => { self.note-edges(); }
+
+    function note-edges() {
+        let end = Clips.rows.length - 1;
+        if self.first >= 0 {
+            if Clips.newest-at-bottom {
+                Clips.last-row = end - self.first;
+            } else {
+                Clips.first-row = self.first;
+            }
+        }
+        if self.last >= 0 {
+            if Clips.newest-at-bottom {
+                Clips.first-row = end - self.last;
+            } else {
+                Clips.last-row = self.last;
+            }
+        }
+    }
+
+    entry := Rectangle {
+        x: root.side;
+        y: root.above;
+        width: parent.width - 2 * root.side;
+        height: root.list.step + (root.selected ? root.list.extra : 0px);
+
+        accessible-role: list-item;
+        accessible-label: root.label;
+        accessible-description: root.note;
+        accessible-item-index: root.index;
+        accessible-item-selectable: true;
+        accessible-item-selected: root.selected || root.data.marked;
+        accessible-action-default => {
+            if !Clips.question {
+                // Without the marks of other clips, like a double click.
+                Clips.pick(root.index, { shift: false });
+                Clips.chosen(root.index, false);
+            }
+        }
+
+        // Below what the look draws, whose buttons come first.
+        touch := TouchArea {
+            property <KeyboardModifiers> held;
+
+            x: 0;
+            width: parent.width - root.gutter;
+            enabled: !Clips.question;
+            pointer-event(event) => {
+                if event.kind == PointerEventKind.down {
+                    self.held = event.modifiers;
+                    Clips.press(root.index);
+                    if event.button == PointerEventButton.right {
+                        Clips.open-actions(root.index);
+                    }
+                } else if event.kind != PointerEventKind.move {
+                    Clips.pointer-down = false;
+                }
+            }
+            clicked => {
+                let extra = root.list.extra;
+                let under = Clips.newest-at-bottom ? root.index < Clips.selected : root.index > Clips.selected;
+                Clips.click(root.index, self.held, { x: self.absolute-position.x + self.mouse-x, y: self.absolute-position.y + self.mouse-y });
+                if under && root.list.extra < extra {
+                    root.folded(extra - root.list.extra);
+                }
+            }
+        }
+
+        @children
+    }
+}
+
+export component ListMark inherits ScrollMark {
+    dragged => { Clips.leave-selection(); }
+    gripped(down) => { Clips.pointer-down = down; }
+}
+
+// The preview of the selected clip, wherever a look has it.
+export component ClipPreview inherits Preview {
+    // Off while something else stands in its place and scrolls.
+    in property <bool> scrolls: true;
+
+    data: Clips.preview;
+    wrap-code(text, matches, columns) => {
+        let wrapped = Clips.wrap-code(text, matches, columns);
+        // A frame without the app has nobody who breaks lines.
+        return wrapped.text.is-empty ? { text: text, matches: matches } : wrapped;
+    }
+
+    property <int> asked: Clips.scrolls;
+    changed asked => {
+        if self.scrolls {
+            self.scroll-by(Clips.scroll-pages, Clips.scroll-lines);
+            self.forget-scrolling();
+        }
+    }
+    // The room for an image, which the app scales.
+    property <physical-length> room-width: max(0px, self.image-width);
+    property <physical-length> room-height: max(0px, self.image-height);
+    changed room-width => { Clips.preview-width = self.room-width; }
+    changed room-height => { Clips.preview-height = self.room-height; }
+    init => {
+        self.forget-scrolling();
+        Clips.preview-width = self.room-width;
+        Clips.preview-height = self.room-height;
+    }
+
+    function forget-scrolling() {
+        Clips.scroll-pages = 0;
+        Clips.scroll-lines = 0;
+    }
+}

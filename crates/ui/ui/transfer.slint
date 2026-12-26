@@ -1,0 +1,896 @@
+import { Theme } from "theme.slint";
+import { Describe, Described, Help } from "describe.slint";
+import { Button, Calm, Choice, Keys, Label, Link, Number, QuietLabel, Switch } from "parts.slint";
+import { Begin, Buttons, Column, Page, Words } from "sync.slint";
+import { Fade, ListView, ScrollMark } from "list.slint";
+
+export enum TransferPage { home, offer, ask, running, message, export, restore, confirm, regular }
+
+export enum TransferAction { import-ditto, import-file, export-file, export-text, backup-now, restore, regular }
+
+export struct BackupLine {
+    // The path, which no other has.
+    id: string,
+    age: string,
+    // Date and time, as the language writes them.
+    when: string,
+    // The name of the file, only where two were made in the same minute.
+    file: string,
+    // Clips and size, or why it cannot be restored.
+    note: string,
+    // Why this one is proposed. Empty for the others.
+    hint: string,
+    // The whole sentence behind the hint, for a screen reader, which also reads the path.
+    reason: string,
+    opens: bool,
+    // It needs the password from that time.
+    encrypted: bool,
+}
+
+export global Transfer {
+    in property <TransferPage> page;
+
+    // The start: one line for each thing that can be done.
+    in property <Help> import-ditto-help;
+    in property <Help> import-file-help;
+    in property <Help> export-file-help;
+    in property <Help> export-text-help;
+    in property <Help> backup-now-help;
+    in property <Help> restore-help;
+    in property <Help> regular-help;
+    // How often, or "Never".
+    in property <string> regular-state;
+    // "Last: 3 hours ago", or empty.
+    in property <string> last-short;
+    in property <string> import-section;
+    in property <string> export-section;
+    in property <string> backup-section;
+
+    // What the page says, one sentence or two in each line.
+    in property <[string]> lines;
+    // A question has at most four lines. This is all of them, for a screen reader.
+    out property <string> said: root.lines[0] + " " + root.lines[1] + " " + root.lines[2] + " " + root.lines[3];
+    in property <Help> yes-help;
+    in property <Help> no-help;
+    // No label: the import needs no such choice.
+    in property <Help> other-help;
+    in property <bool> other-on;
+    in property <string> other-warning;
+    // Of the running work, 0 to 1. Below 0 if the whole is not known.
+    in property <float> progress;
+    // Asked to stop, and not there yet.
+    in property <bool> stopping;
+    in property <Help> cancel-help;
+    in property <Help> back-help;
+
+    // Export. `lines` holds what the person reads before it.
+    in property <Help> what-help;
+    in property <[string]> whats;
+    in property <int> what;
+    in property <Help> form-help;
+    in property <[string]> forms;
+    in property <int> form;
+    in property <Help> write-help;
+
+    // Restore. `why` says why none can be restored. The proposed one says why on its row.
+    in property <Help> backups-help;
+    in property <[BackupLine]> backups;
+    // The place of an id in them, or less than 0.
+    pure callback backup-place(id: string) -> int;
+    // The place of the backup that is marked at first.
+    in property <int> proposed;
+    in property <string> why;
+    in property <Help> other-file-help;
+    in property <Help> choose-help;
+    // The question is in `lines`, and this is the one backup or file it is about.
+    in-out property <string> asked;
+    // The restore runs, and nothing on the page does anything.
+    in property <bool> restoring;
+    in property <string> restoring-words;
+    in property <Help> password-help;
+    in property <string> password-wrong;
+    in property <bool> password-needed;
+    in property <Help> restore-now-help;
+
+    // The regular backup.
+    in property <Help> every-help;
+    in property <[string]> everys;
+    in property <int> every;
+    in property <Help> folder-help;
+    in property <string> folder;
+    // Who can read the backups. Empty while the history is encrypted.
+    in property <string> open-warning;
+    in property <Help> keep-help;
+    in property <int> keep;
+    in property <string> keep-limits;
+    in property <string> last;
+    // Why the last one did not work, such as a folder that is not there.
+    in property <string> problem;
+
+    // The marked backup.
+    in-out property <string> marked;
+    // Goes up when the frame asks for the focus.
+    in-out property <int> opens;
+
+    callback open(action: TransferAction);
+    callback yes();
+    callback no();
+    callback other(on: bool);
+    callback cancel();
+    // One page back, or away from a finished one.
+    callback back();
+    callback set-what(index: int);
+    callback set-form(index: int);
+    callback write();
+    callback other-file();
+    callback ask-restore(id: string);
+    // The password is empty for a backup that is not encrypted.
+    callback restore(id: string, password: string);
+    callback set-every(index: int);
+    callback choose-folder();
+    callback set-keep(keep: int);
+
+    // As long as `Calm` holds the other keys. The screen says so.
+    in-out property <bool> just-changed: true;
+
+    // For the frame's Esc. False if the screen has nothing to stop or to step back from.
+    public function escape() -> bool {
+        if self.page == TransferPage.home {
+            return false;
+        } else if self.page == TransferPage.offer && self.just-changed {
+            return true;
+        } else if self.page == TransferPage.confirm && self.restoring {
+            return true;
+        } else if self.page == TransferPage.running {
+            self.cancel();
+        } else if self.page == TransferPage.ask || self.page == TransferPage.offer {
+            self.no();
+        } else {
+            self.back();
+        }
+        return true;
+    }
+}
+
+component Lines inherits VerticalLayout {
+    in property <bool> live;
+
+    for line in Transfer.lines: Words {
+        text: line;
+        live: root.live;
+    }
+}
+
+component Section inherits VerticalLayout {
+    in property <string> text;
+
+    padding-left: Theme.gap;
+
+    QuietLabel {
+        height: Theme.row;
+        text: root.text;
+    }
+}
+
+component Home inherits Page {
+    Begin {
+        ask: Transfer.opens;
+        go => { first.focus(); }
+    }
+
+    Section { text: Transfer.import-section; }
+
+    first := Link {
+        help: Transfer.import-ditto-help;
+        opened => { Transfer.open(TransferAction.import-ditto); }
+    }
+
+    Link {
+        help: Transfer.import-file-help;
+        opened => { Transfer.open(TransferAction.import-file); }
+    }
+
+    Section { text: Transfer.export-section; }
+
+    Link {
+        help: Transfer.export-file-help;
+        opened => { Transfer.open(TransferAction.export-file); }
+    }
+
+    Link {
+        help: Transfer.export-text-help;
+        opened => { Transfer.open(TransferAction.export-text); }
+    }
+
+    Section { text: Transfer.backup-section; }
+
+    Link {
+        help: Transfer.backup-now-help;
+        state: Transfer.last-short;
+        accessible-description: Transfer.backup-now-help.description + " " + Transfer.open-warning;
+        opened => { Transfer.open(TransferAction.backup-now); }
+    }
+
+    if !Transfer.open-warning.is-empty: VerticalLayout {
+        padding-left: Theme.gap;
+        padding-right: Theme.gap;
+
+        QuietLabel {
+            text: Transfer.open-warning;
+            wrap: word-wrap;
+        }
+    }
+
+    Link {
+        help: Transfer.restore-help;
+        opened => {
+            // A new visit starts on the proposed backup.
+            Transfer.marked = "";
+            Transfer.open(TransferAction.restore);
+        }
+    }
+
+    Link {
+        help: Transfer.regular-help;
+        state: Transfer.regular-state;
+        opened => { Transfer.open(TransferAction.regular); }
+    }
+}
+
+// The offer at the first start, and what an import will take over.
+component Ask inherits Page {
+    from-top: true;
+
+    Begin {
+        ask: Transfer.opens;
+        go => { no.focus(); }
+    }
+
+    Lines { }
+
+    if !Transfer.other-help.label.is-empty: Switch {
+        help: Transfer.other-help;
+        on: Transfer.other-on;
+        edited(on) => { Transfer.other(on); }
+    }
+
+    if !Transfer.other-help.label.is-empty: Words {
+        text: Transfer.other-warning;
+        ink: Theme.quiet;
+    }
+
+    Buttons {
+        no := Button {
+            help: Transfer.no-help;
+            accessible-description: Transfer.said + (Transfer.other-help.label.is-empty ? "" : " " + Transfer.other-warning);
+            chosen => { Transfer.no(); }
+        }
+
+        Button {
+            help: Transfer.yes-help;
+            primary: true;
+            chosen => { Transfer.yes(); }
+        }
+    }
+}
+
+component Running inherits Page {
+    Begin {
+        ask: Transfer.opens;
+        go => { cancel.focus(); }
+    }
+
+    Lines { }
+
+    if Transfer.progress >= 0: VerticalLayout {
+        padding: Theme.gap;
+
+        Rectangle {
+            height: Theme.space;
+            border-radius: Theme.field-radius;
+            border-color: Theme.control-line;
+            border-width: Theme.stroke;
+            background: Theme.sheet;
+            accessible-role: progress-indicator;
+            accessible-value: round(100 * Transfer.progress);
+            accessible-value-minimum: 0;
+            accessible-value-maximum: 100;
+
+            Rectangle {
+                x: 0;
+                width: parent.width * clamp(Transfer.progress, 0, 1);
+                border-radius: parent.border-radius;
+                background: Theme.outline ? Theme.focus : Theme.accent;
+            }
+        }
+    }
+
+    Buttons {
+        cancel := Button {
+            help: Transfer.cancel-help;
+            accessible-description: Transfer.said;
+            locked: Transfer.stopping;
+            chosen => { Transfer.cancel(); }
+        }
+    }
+}
+
+component Message inherits Page {
+    Begin {
+        ask: Transfer.opens;
+        go => { done.focus(); }
+    }
+
+    Lines { live: true; }
+
+    Buttons {
+        done := Button {
+            help: Transfer.back-help;
+            chosen => { Transfer.back(); }
+        }
+    }
+}
+
+component Export inherits Page {
+    Begin {
+        ask: Transfer.opens;
+        go => { what.focus(); }
+    }
+
+    what := Choice {
+        help: Transfer.what-help;
+        options: Transfer.whats;
+        chosen: Transfer.what;
+        edited(index) => { Transfer.set-what(index); }
+    }
+
+    Choice {
+        help: Transfer.form-help;
+        options: Transfer.forms;
+        chosen: Transfer.form;
+        edited(index) => { Transfer.set-form(index); }
+    }
+
+    Lines { }
+
+    Buttons {
+        Button {
+            help: Transfer.back-help;
+            chosen => { Transfer.back(); }
+        }
+
+        Button {
+            help: Transfer.write-help;
+            primary: true;
+            chosen => { Transfer.write(); }
+        }
+    }
+}
+
+// The backups, newest first. Only the rows in view are built.
+component Backups inherits Described {
+    property <int> current;
+    property <length> column: Column.start(self.width);
+    // Enter does nothing for a moment after the marked backup went away.
+    property <bool> paused;
+    property <int> count: Transfer.backups.length;
+    property <bool> narrow: self.width < 560px;
+    // The one row that is higher, and by how much.
+    property <int> reasoned: Transfer.proposed >= 0 && Transfer.proposed < root.count
+        && Transfer.backups[Transfer.proposed].hint != "" ? Transfer.proposed : -1;
+    property <length> second-line: 16px;
+    property <length> extra: root.narrow && root.reasoned >= 0 ? root.second-line : 0;
+    property <length> all: root.count * Theme.row + root.extra;
+    property <bool> astray: root.count > 0 && (root.current >= root.count || Transfer.backups[root.current].id != Transfer.marked);
+    // The marked one cannot be restored.
+    out property <bool> locked: root.current < root.count && !Transfer.backups[root.current].opens;
+
+    // Keeps the mark where it was, or puts it on the proposed one, and brings it into view.
+    public function start() {
+        let found = Transfer.marked == "" ? -1 : Transfer.backup-place(Transfer.marked);
+        root.mark(found >= 0 ? found : Transfer.proposed);
+    }
+
+    public function pick-marked() {
+        root.pick();
+    }
+
+    help: Transfer.backups-help;
+    names-itself: true;
+    focused: scope.has-focus;
+    forward-focus: scope;
+    head: Theme.row;
+
+    accessible-role: list;
+    accessible-label: root.help.label;
+    accessible-description: root.spoken;
+    accessible-item-count: root.count;
+    accessible-delegate-focus: root.current;
+
+    function bring() {
+        let top = root.current * Theme.row + (root.reasoned >= 0 && root.current > root.reasoned ? root.extra : 0);
+        // As little as it takes to bring the whole row into view.
+        let high = Theme.row + (root.current == root.reasoned ? root.extra : 0);
+        let low = max(-top, rows.visible-height - top - high);
+        rows.content-y = min(0, clamp(rows.content-y, -top, low));
+    }
+
+    function mark(index: int) {
+        if root.count > 0 {
+            root.current = max(0, min(index, root.count - 1));
+            Transfer.marked = Transfer.backups[root.current].id;
+            root.bring();
+        }
+    }
+
+    function settle() {
+        if !root.astray {
+            return;
+        }
+        if Transfer.marked == "" {
+            root.mark(Transfer.proposed);
+            return;
+        }
+        let found = Transfer.marked == "" ? -1 : Transfer.backup-place(Transfer.marked);
+        if found >= 0 && found < root.count && Transfer.backups[found].id == Transfer.marked {
+            root.current = found;
+            return;
+        }
+        // It is gone, and the mark goes to its neighbour.
+        root.paused = true;
+        pause.restart();
+        root.current = max(0, min(root.current, root.count - 1));
+        Transfer.marked = Transfer.backups[root.current].id;
+    }
+
+    function pick() {
+        root.settle();
+        if !root.paused && root.current < root.count && Transfer.backups[root.current].opens {
+            Transfer.marked = Transfer.backups[root.current].id;
+            Transfer.ask-restore(Transfer.marked);
+        }
+    }
+
+    changed astray => { root.settle(); }
+
+    pause := Timer {
+        interval: Describe.pause;
+        running: root.paused;
+        triggered => { root.paused = false; }
+    }
+
+    scope := FocusScope {
+        focus-on-click: false;
+        key-pressed(event) => {
+            root.settle();
+            // As many as are in view, less one to go on from.
+            let jump = max(1, floor(rows.visible-height / Theme.row) - 1);
+            if Keys.press(event) {
+                if !event.repeat {
+                    root.pick();
+                }
+            } else if event.text == Key.UpArrow && Keys.alone(event) {
+                root.mark(root.current - 1);
+            } else if event.text == Key.DownArrow && Keys.alone(event) {
+                root.mark(root.current + 1);
+            } else if event.text == Key.PageUp && Keys.alone(event) {
+                root.mark(root.current - jump);
+            } else if event.text == Key.PageDown && Keys.alone(event) {
+                root.mark(root.current + jump);
+            } else if event.text == Key.Home && Keys.alone(event) {
+                root.mark(0);
+            } else if event.text == Key.End && Keys.alone(event) {
+                root.mark(root.count - 1);
+            } else {
+                return reject;
+            }
+            Describe.close();
+            return accept;
+        }
+
+        rows := ListView {
+            for backup[index] in Transfer.backups: line := Rectangle {
+                property <bool> chosen: index == root.current;
+                property <bool> lit: self.chosen && scope.has-focus;
+
+                property <bool> below: root.narrow && backup.hint != "";
+
+                width: rows.visible-width;
+                height: Theme.row + (self.below ? root.second-line : 0);
+
+                accessible-role: list-item;
+                accessible-label: backup.age;
+                accessible-description: backup.when + ", " + backup.note + (backup.reason.is-empty ? "" : ", " + backup.reason) + ", " + backup.id;
+                accessible-enabled: backup.opens;
+                accessible-item-index: index;
+                accessible-item-selectable: true;
+                accessible-item-selected: self.chosen;
+                accessible-action-default => {
+                    root.mark(index);
+                    root.pick();
+                }
+
+                Rectangle {
+                    x: Theme.gap;
+                    width: parent.width - Theme.gap - Theme.rail;
+                    border-radius: Theme.radius;
+                    background: line.lit ? Theme.accent : line.chosen ? Theme.marked : touch.has-hover ? Theme.hover : transparent;
+                    border-width: line.lit ? Theme.accent-border : 0px;
+                    border-color: Theme.outline-ink;
+
+                    touch := TouchArea {
+                        clicked => {
+                            scope.focus();
+                            root.mark(index);
+                        }
+                        double-clicked => { root.pick(); }
+                    }
+                }
+
+                HorizontalLayout {
+                    y: 0;
+                    height: Theme.row;
+                    padding-left: root.column;
+                    padding-right: Theme.rail + Theme.gap;
+                    spacing: 2 * Theme.gap;
+
+                    Label {
+                        accessible-role: none;
+                        min-width: self.preferred-width;
+                        text: backup.age;
+                        color: line.lit ? Theme.on-accent : backup.opens ? Theme.text : Theme.quiet;
+                    }
+
+                    // In a narrow window the sentence of one that cannot be restored needs the room.
+                    if root.width >= 560px || backup.opens: QuietLabel {
+                        accessible-role: none;
+                        min-width: self.preferred-width;
+                        text: backup.when;
+                        color: line.lit ? Theme.on-accent : Theme.quiet;
+                    }
+
+                    if !backup.file.is-empty: QuietLabel {
+                        accessible-role: none;
+                        min-width: 0;
+                        text: backup.file;
+                        color: line.lit ? Theme.on-accent : Theme.quiet;
+                    }
+
+                    QuietLabel {
+                        accessible-role: none;
+                        horizontal-stretch: 1;
+                        min-width: 0;
+                        text: line.below ? "" : backup.hint;
+                        color: line.lit ? Theme.on-accent : Theme.quiet;
+                    }
+
+                    QuietLabel {
+                        accessible-role: none;
+                        min-width: 0;
+                        text: backup.note;
+                        color: line.lit ? Theme.on-accent : Theme.quiet;
+                    }
+                }
+
+                if line.below: QuietLabel {
+                    x: root.column;
+                    y: Theme.row - 6px;
+                    width: parent.width - self.x - Theme.rail - Theme.gap;
+                    height: root.second-line;
+                    accessible-role: none;
+                    text: backup.hint;
+                    color: line.lit ? Theme.on-accent : Theme.quiet;
+                }
+            }
+        }
+
+        Fade {
+            content: root.all;
+            offset: rows.content-y;
+        }
+
+        ScrollMark {
+            view: rows.visible-height;
+            content: root.all;
+            offset <=> rows.content-y;
+            inset: 3px;
+        }
+    }
+}
+
+component Restore inherits Rectangle {
+    property <length> inset: Column.start(self.width) - Theme.gap;
+
+    Begin {
+        ask: Transfer.opens;
+        empty: Transfer.backups.length == 0;
+        go => {
+            if Transfer.backups.length > 0 {
+                list.start();
+                list.focus();
+            } else {
+                other.focus();
+            }
+        }
+    }
+
+    VerticalLayout {
+        padding-top: Theme.gap;
+        padding-bottom: Theme.gap;
+
+        if !Transfer.why.is-empty: VerticalLayout {
+            vertical-stretch: 0;
+            padding-left: root.inset;
+            padding-right: Theme.rail;
+
+            Words {
+                text: Transfer.why;
+                live: true;
+            }
+        }
+
+        list := Backups {
+            visible: Transfer.backups.length > 0;
+            vertical-stretch: 1;
+            min-height: 2 * Theme.row;
+        }
+
+        VerticalLayout {
+            vertical-stretch: 0;
+            padding-left: root.inset;
+            padding-right: Theme.rail;
+
+            Buttons {
+                HorizontalLayout {
+                    spacing: Theme.gap;
+                    alignment: start;
+
+                    Button {
+                        help: Transfer.back-help;
+                        chosen => { Transfer.back(); }
+                    }
+
+                    other := Button {
+                        help: Transfer.other-file-help;
+                        chosen => { Transfer.other-file(); }
+                    }
+                }
+
+                if Transfer.backups.length > 0: Button {
+                    help: Transfer.choose-help;
+                    primary: true;
+                    locked: list.locked;
+                    chosen => { list.pick-marked(); }
+                }
+            }
+        }
+    }
+}
+
+// Shows dots and never its text, to a screen reader either.
+component Password inherits Described {
+    in-out property <string> text <=> input.text;
+
+    names-itself: true;
+    focused: input.has-focus;
+    forward-focus: input;
+    clicked => { input.focus(); }
+    min-height: Theme.row;
+
+    accessible-role: text-input;
+    accessible-label: root.help.label;
+    accessible-description: root.spoken;
+    accessible-action-set-value(text) => { input.text = text; }
+
+    HorizontalLayout {
+        padding-left: Theme.gap;
+        padding-right: Theme.gap;
+        spacing: 2 * Theme.gap;
+
+        Label {
+            accessible-role: none;
+            horizontal-stretch: 1;
+            text: root.help.label;
+        }
+
+        Rectangle {
+            width: clamp(root.width / 2, 180px, 360px);
+
+            Rectangle {
+                y: (parent.height - self.height) / 2;
+                height: 22px;
+                border-radius: Theme.radius;
+                border-width: input.has-focus ? 2px : 0;
+                border-color: Theme.focus;
+            }
+
+            input := TextInput {
+                x: 4px;
+                width: parent.width - 8px;
+                input-type: password;
+                accessible-role: none;
+                color: Theme.text;
+                font-size: Theme.body;
+                text-cursor-width: 2px;
+                selection-background-color: Theme.accent;
+                selection-foreground-color: Theme.on-accent;
+                vertical-alignment: center;
+            }
+
+            if !input.has-focus: Rectangle {
+                y: parent.height - 5px;
+                height: 1px;
+                background: Theme.mark;
+            }
+        }
+    }
+}
+
+component Confirm inherits Page {
+    from-top: true;
+    property <bool> restoring: Transfer.restoring;
+
+    // After a wrong password the field is where to go on, not the button.
+    changed restoring => {
+        if !root.restoring && !Transfer.password-wrong.is-empty {
+            password.focus();
+        }
+    }
+
+    Begin {
+        ask: Transfer.opens;
+        go => {
+            if Transfer.password-needed {
+                password.focus();
+            } else {
+                cancel.focus();
+            }
+        }
+    }
+
+    Lines { }
+
+    password := Password {
+        visible: Transfer.password-needed;
+        height: Transfer.password-needed ? Theme.row : 0;
+        help: Transfer.password-help;
+        accessible-description: Transfer.said;
+    }
+
+    if !Transfer.password-wrong.is-empty: Words {
+        text: Transfer.password-wrong;
+        ink: Theme.wrong;
+        live: true;
+    }
+
+    if Transfer.restoring: Words {
+        text: Transfer.restoring-words;
+        live: true;
+    }
+
+    Buttons {
+        cancel := Button {
+            help: Transfer.cancel-help;
+            accessible-description: Transfer.said;
+            locked: Transfer.restoring;
+            chosen => { Transfer.back(); }
+        }
+
+        Button {
+            help: Transfer.restore-now-help;
+            primary: true;
+            locked: Transfer.restoring || Transfer.asked.is-empty;
+            chosen => {
+                if Transfer.password-needed && password.text.is-empty {
+                    password.focus();
+                } else {
+                    Transfer.restore(Transfer.asked, Transfer.password-needed ? password.text : "");
+                    password.text = "";
+                }
+            }
+        }
+    }
+}
+
+component Regular inherits Page {
+    Begin {
+        ask: Transfer.opens;
+        go => { every.focus(); }
+    }
+
+    if !Transfer.problem.is-empty: Words {
+        text: Transfer.problem;
+        ink: Theme.wrong;
+        live: true;
+    }
+
+    every := Choice {
+        help: Transfer.every-help;
+        options: Transfer.everys;
+        chosen: Transfer.every;
+        edited(index) => { Transfer.set-every(index); }
+    }
+
+    Link {
+        help: Transfer.folder-help;
+        opened => { Transfer.choose-folder(); }
+    }
+
+    // On a line of its own, so that the whole path can be read.
+    Words {
+        text: Transfer.folder;
+        ink: Theme.quiet;
+    }
+
+    if !Transfer.open-warning.is-empty: Words { text: Transfer.open-warning; }
+
+    Number {
+        help: Transfer.keep-help;
+        value: Transfer.keep;
+        minimum: 1;
+        maximum: 100;
+        limits: Transfer.keep-limits;
+        edited(value) => { Transfer.set-keep(value); }
+    }
+
+    Words {
+        text: Transfer.last;
+        ink: Theme.quiet;
+    }
+
+    Buttons {
+        Button {
+            help: Transfer.back-help;
+            chosen => { Transfer.back(); }
+        }
+    }
+}
+
+export component TransferScreen inherits Rectangle {
+    public function open() {
+        Transfer.opens += 1;
+    }
+
+    pause := Timer {
+        interval: Describe.pause;
+        running: Transfer.just-changed;
+        triggered => { Transfer.just-changed = false; }
+    }
+
+    property <TransferPage> page: Transfer.page;
+
+    background: Theme.surface;
+    // A page full of settings shows its descriptions in place.
+    init => {
+        Describe.in-place = Transfer.page == TransferPage.regular;
+        Transfer.just-changed = true;
+    }
+    changed page => {
+        calm.restart();
+        Transfer.just-changed = true;
+        pause.restart();
+        if root.page != TransferPage.confirm {
+            Transfer.asked = "";
+        }
+        Describe.forget();
+        Describe.in-place = Transfer.page == TransferPage.regular;
+    }
+
+    // Nothing is confirmed for a moment after the page or its question has changed.
+    calm := Calm {
+        // Only where something is asked. The count of a running import would lock "Cancel".
+        page: Transfer.page == TransferPage.offer || Transfer.page == TransferPage.ask
+            || Transfer.page == TransferPage.confirm ? Transfer.said : "";
+
+        if Transfer.page == TransferPage.home: Home { }
+        // One for each, so that the focus starts anew on the question.
+        if Transfer.page == TransferPage.offer: Ask { }
+        if Transfer.page == TransferPage.ask: Ask { }
+        if Transfer.page == TransferPage.running: Running { }
+        if Transfer.page == TransferPage.message: Message { }
+        if Transfer.page == TransferPage.export: Export { }
+        if Transfer.page == TransferPage.restore: Restore { }
+        if Transfer.page == TransferPage.confirm: Confirm { }
+        if Transfer.page == TransferPage.regular: Regular { }
+    }
+}

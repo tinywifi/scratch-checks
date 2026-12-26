@@ -1,0 +1,14 @@
+version = 1
+based-on = "dark"
+
+surface = "#101820"
+text = "#eef2f5"
+quiet = "#a3b1bd"
+line = "#2a3743"
+mark = "#51616f"
+hover = "#1a2530"
+marked = "#24425c"
+found = "#24425c"
+found-on-marked = "#3a6186"
+accent = "#6cb6ff"
+on-accent = "#08131d"

@@ -1,0 +1,1856 @@
+import { Theme } from "theme.slint";
+import { Describe, Described, Help } from "describe.slint";
+import { Fade, ListView, ScrollMark } from "list.slint";
+
+// The parts show what they are given and never change it themselves. A screen sets the new value in
+// the callback. If it does not, the part goes on showing the old one.
+//
+// `held` says why a setting has no effect or cannot be changed, and `locked` stops every change of it. A
+// text that is being typed at that moment is dropped without a word.
+
+export component Label inherits Text {
+    color: Theme.text;
+    font-size: Theme.body;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+export component QuietLabel inherits Label {
+    color: Theme.quiet;
+    font-size: Theme.small;
+}
+
+export global Keys {
+    // Only a test sets it.
+    in property <bool> is-mac: Platform.os == OperatingSystemType.macos;
+
+    pure public function alone(event: KeyEvent) -> bool {
+        let held = event.modifiers;
+        return !held.control && !held.alt && !held.shift && !held.meta;
+    }
+
+    pure public function press(event: KeyEvent) -> bool {
+        return (event.text == " " || event.text == Key.Return) && self.alone(event);
+    }
+
+    // The key that a Mac calls delete is Backspace here. Elsewhere it only ever deletes letters.
+    pure public function remove(event: KeyEvent) -> bool {
+        return (event.text == Key.Delete || (event.text == Key.Backspace && self.is-mac)) && self.alone(event);
+    }
+}
+
+// Goes around the pages of a screen. After a change, nothing can be confirmed for half a second, so that
+// the second half of a double click or a second Enter answers no question that nobody has read. Arrow
+// keys, typing, Tab, Esc, the wheel and the actions of a screen reader stay free.
+//
+// The list of clips stays outside, because Enter right after the hotkey has to paste. Only for the first
+// half second after the history was unlocked does it need this too.
+export component Calm inherits FocusScope {
+    // Whatever has to be read before it is answered, for example the page and the text of its question.
+    // The id of what is asked about belongs in it too. The same words about the next clip would be no
+    // change, and then there is no pause.
+    in property <string> page;
+    // For pages without a question. Whoever types a letter or moves with the arrow keys, Home or End has
+    // seen the change, so Enter works again from then on. Clicks still wait.
+    in property <bool> keys-go-on;
+
+    // Also for a frame that takes keys before Slint sees them.
+    out property <bool> fresh: true;
+    property <bool> gone-on;
+    // The page that the key went down on, or none.
+    property <int> began: -1;
+
+    focus-on-click: false;
+    focus-on-tab-navigation: false;
+    capture-key-pressed(event) => {
+        // In the order of the keys, all letters stand between the blank and the arrows.
+        let goes-on = event.text > " " && event.text <= Key.RightArrow && event.text != Key.Delete;
+        if goes-on || event.text == Key.Home || event.text == Key.End {
+            root.gone-on = root.keys-go-on;
+        }
+        if !event.repeat {
+            root.began = root.fresh && !root.gone-on ? -1 : Describe.turns;
+        }
+        // A blank in a text confirms nothing. A text field takes Enter whatever is held with it.
+        let confirms = event.text == Key.Return || (Keys.press(event) && !TextInputInterface.text-input-focused);
+        return confirms && root.began != Describe.turns ? accept : reject;
+    }
+    changed page => { root.restart(); }
+
+    // For a change that no text tells of.
+    public function restart() {
+        Describe.turn-page();
+        root.fresh = true;
+        root.gone-on = false;
+        pause.restart();
+    }
+
+    pause := Timer {
+        interval: Describe.pause;
+        running: root.fresh;
+        triggered => { root.fresh = false; }
+    }
+
+    @children
+
+    // Takes every click, and leaves the wheel to what lies below.
+    if root.fresh: TouchArea { }
+}
+
+component Part inherits Described {
+    // Keeps a description apart from the next label, so that it reads as one with its own.
+    out property <length> beneath: Describe.in-place && !root.help.description.is-empty ? Theme.gap : 0;
+
+    describes-itself: Describe.in-place;
+}
+
+// Stands before a short word such as "failed" and never alone.
+export component Dot inherits Rectangle {
+    // On a marked row the ink needs a ground of its own.
+    in property <bool> marked;
+
+    width: 8px;
+
+    Rectangle {
+        width: 8px;
+        height: 8px;
+        border-radius: self.height / 2;
+        background: root.marked ? Theme.on-accent : transparent;
+
+        Rectangle {
+            width: 6px;
+            height: 6px;
+            border-radius: self.height / 2;
+            background: Theme.wrong;
+        }
+    }
+}
+
+// The keys of a command, such as Ctrl+Shift+F1. A screen reader hears of them from the row.
+export component Chord inherits VerticalLayout {
+    in property <string> text;
+    in property <bool> marked;
+
+    alignment: center;
+
+    Rectangle {
+        height: Theme.small + 7px;
+        border-radius: Theme.radius;
+        // The line is what shows on a ground of the same colour.
+        border-width: 1px;
+        border-color: root.marked ? Theme.surface : Theme.control-line;
+        background: root.marked ? Theme.surface : Theme.hover;
+
+        HorizontalLayout {
+            padding-left: Theme.space;
+            padding-right: Theme.space;
+
+            QuietLabel {
+                accessible-role: none;
+                text: root.text;
+                color: Theme.text;
+            }
+        }
+    }
+}
+
+// Something to click that acts only after a field has handed over what was typed, and only on a whole
+// click of its own.
+export component Press inherits TouchArea {
+    // What it stands for. A list that changes may give the same control to another entry while the
+    // pointer is down on it.
+    in property <string> subject;
+    // The place to take the focus. A quick tap on a page that scrolls goes down and up in one turn,
+    // so `changed pressed` never runs for it.
+    callback went-down();
+    callback acts();
+
+    property <bool> began;
+    property <string> began-on;
+    property <int> began-at;
+    property <length> down-x;
+    property <length> down-y;
+
+    pointer-event(event) => {
+        if event.kind == PointerEventKind.down {
+            Describe.close();
+        }
+        if event.kind == PointerEventKind.cancel {
+            self.began = false;
+        }
+        if event.button != PointerEventButton.left {
+            return;
+        }
+        let x = self.absolute-position.x + self.mouse-x;
+        let y = self.absolute-position.y + self.mouse-y;
+        if event.kind == PointerEventKind.down {
+            self.began = Describe.is-settled();
+            self.began-on = self.subject;
+            self.began-at = Describe.turns;
+            self.down-x = x;
+            self.down-y = y;
+            self.went-down();
+        }
+        if event.kind == PointerEventKind.up {
+            // What was handed over may have moved the control away from under a pointer that kept still.
+            let still = abs(x - self.down-x) < 4px && abs(y - self.down-y) < 4px;
+            let inside = self.mouse-x >= 0 && self.mouse-x < self.width && self.mouse-y >= 0 && self.mouse-y < self.height;
+            // Without a press of its own, the pointer went down on something that is gone by now.
+            if self.began && (still || inside) {
+                later.running = true;
+            }
+            self.began = false;
+        }
+    }
+
+    // The field hears of the focus only at the end of the turn.
+    later := Timer {
+        interval: 1ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            if root.began-on == root.subject && root.began-at == Describe.turns {
+                root.acts();
+            }
+        }
+    }
+}
+
+// A small word to click on in a row. It takes no focus, so the row needs a key that does the same. A row
+// that may change under the pointer gives its id as the subject.
+export component Word inherits Press {
+    in property <string> text;
+    in property <bool> marked;
+    // Before and after the word.
+    in property <length> room: 4px;
+    callback chosen();
+
+    subject: root.text;
+    acts => { root.chosen(); }
+
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.chosen(); }
+
+    HorizontalLayout {
+        padding-left: root.room;
+        padding-right: root.room;
+
+        QuietLabel {
+            accessible-role: none;
+            text: root.text;
+            color: root.marked ? Theme.on-accent : root.has-hover ? Theme.text : Theme.quiet;
+        }
+    }
+
+    if root.has-hover && root.enabled: Rectangle {
+        x: root.room;
+        y: (parent.height + Theme.small) / 2;
+        width: parent.width - 2 * root.room;
+        height: 1px;
+        background: root.marked ? Theme.on-accent : Theme.text;
+    }
+}
+
+component Highlight inherits Rectangle {
+    in property <bool> focused;
+
+    border-radius: Theme.radius;
+    border-width: root.focused ? 2px : 0;
+    border-color: Theme.focus;
+}
+
+component Sentence inherits QuietLabel {
+    wrap: word-wrap;
+    accessible-role: none;
+}
+
+// Screen readers get these with the control.
+component Held inherits VerticalLayout {
+    in property <string> text;
+
+    padding: Theme.gap;
+    padding-top: 0;
+
+    Sentence { text: root.text; }
+}
+
+component Description inherits Held {
+    in property <Help> help;
+
+    text: Describe.text(root.help);
+}
+
+// The label on the left, what it is set to on the right, and sentences under both.
+component Line inherits VerticalLayout {
+    in property <Help> help;
+    // Why the last value was not taken.
+    in property <string> note;
+    in property <string> held;
+
+    // Whether a click was meant for the control, which stands on the right, or for its label. The
+    // rows leave no gap, so a click between the two may only be there to leave a field.
+    pure public function is-hit(x: length, y: length, control: length) -> bool {
+        let label-end = Theme.gap + min(label.width, label.preferred-width) + Theme.gap;
+        return y < row.height && (x < label-end || x > root.width - control - 2 * Theme.gap);
+    }
+
+    // The description moves close to its label, without moving the label.
+    property <length> low: Describe.in-place && !root.help.description.is-empty ? 0 : 4px;
+
+    row := HorizontalLayout {
+        min-height: Theme.row - 4px + root.low;
+        padding: 4px;
+        padding-bottom: root.low;
+        padding-left: Theme.gap;
+        padding-right: Theme.gap;
+        spacing: 2 * Theme.gap;
+
+        label := Label {
+            accessible-role: none;
+            horizontal-stretch: 1;
+            text: root.help.label;
+            wrap: word-wrap;
+        }
+
+        @children
+    }
+
+    if Describe.in-place && !root.help.description.is-empty: Description { help: root.help; }
+
+    if !root.note.is-empty: VerticalLayout {
+        padding: Theme.gap;
+        padding-top: 0;
+
+        Sentence {
+            text: root.note;
+            color: Theme.wrong;
+            horizontal-alignment: right;
+            accessible-role: text;
+            accessible-live-region: polite;
+        }
+    }
+
+    if !root.held.is-empty: Held { text: root.held; }
+}
+
+export component Switch inherits Part {
+    in property <bool> on;
+    in property <bool> locked;
+    callback edited(on: bool);
+
+    property <color> ink: root.locked ? Theme.quiet : root.on ? Theme.accent : Theme.quiet;
+
+    names-itself: true;
+    focused: scope.has-focus;
+    forward-focus: scope;
+
+    accessible-role: switch;
+    accessible-label: root.help.label;
+    accessible-description: root.spoken;
+    accessible-enabled: !root.locked;
+    accessible-checkable: true;
+    accessible-checked: root.on;
+    accessible-action-default => { root.turn(); }
+
+    function turn() {
+        if !root.locked {
+            root.edited(!root.on);
+        }
+    }
+
+    Highlight {
+        y: 0;
+        height: parent.height - root.beneath;
+        focused: root.focused;
+        background: root.pointed ? Theme.hover : Theme.surface;
+    }
+
+    Press {
+        subject: root.help.label;
+        went-down => { scope.focus(); }
+        acts => {
+            if line.is-hit(self.pressed-x, self.pressed-y, scope.width) {
+                root.turn();
+            }
+        }
+    }
+
+    line := Line {
+        padding-bottom: root.beneath;
+        help: root.help;
+        held: root.held;
+
+        scope := FocusScope {
+            width: Theme.row * 1.18;
+            focus-on-click: false;
+            key-pressed(event) => {
+                if !Keys.press(event) {
+                    return reject;
+                }
+                if !event.repeat {
+                    root.turn();
+                }
+                return accept;
+            }
+
+            Rectangle {
+                height: Theme.row * 0.64;
+                border-radius: self.height / 2;
+                border-width: root.on && Theme.dyed && Theme.outline && !root.locked ? 2px : 1px;
+                border-color: root.on && Theme.outline && !root.locked ? Theme.outline-ink : root.ink;
+                background: root.on ? root.ink : transparent;
+
+                Rectangle {
+                    x: root.on ? parent.width - self.width - 3px : 3px;
+                    width: parent.height - 6px;
+                    height: self.width;
+                    border-radius: self.width / 2;
+                    background: !root.on ? root.ink : root.locked ? Theme.surface : Theme.on-accent;
+                }
+            }
+        }
+    }
+}
+
+export component Selection inherits Rectangle {
+    in property <bool> chosen;
+    in property <color> ground: transparent;
+    in property <length> stripe-height: self.height * 0.65;
+    border-radius: Theme.row-radius;
+    background: chosen ? Theme.selected : ground;
+    border-width: chosen && !Theme.bookmark && Theme.outline ? (Theme.dyed ? 2px : Theme.stroke) : 0;
+    border-color: Theme.outline-ink;
+
+    if chosen && Theme.bookmark: Rectangle {
+        x: 0;
+        width: 3px;
+        height: root.stripe-height;
+        background: Theme.focus;
+    }
+}
+
+component Option inherits Press {
+    // Leaves room for the mark of the chosen one.
+    out property <length> inset: Theme.gap - 2px;
+    in property <string> text;
+    in property <bool> chosen;
+    in property <bool> locked;
+
+    subject: root.text;
+
+    accessible-role: radio-button;
+    accessible-label: root.text;
+    accessible-enabled: !root.locked;
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    accessible-action-default => { root.acts(); }
+
+    Selection {
+        x: 0;
+        width: min(parent.width, label.preferred-width + 2 * root.inset);
+        chosen: root.chosen && !root.locked;
+        ground: root.chosen ? Theme.marked : transparent;
+    }
+
+    HorizontalLayout {
+        padding-left: root.inset;
+        padding-right: root.inset;
+
+        label := Label {
+            accessible-role: none;
+            text: root.text;
+            color: root.locked ? Theme.quiet : root.chosen ? Theme.on-selected : root.has-hover ? Theme.text : Theme.quiet;
+            font-weight: root.chosen ? 600 : 400;
+        }
+    }
+}
+
+// Every option is in sight. They stand beside the label, or below each other where that is too narrow.
+export component Choice inherits Part {
+    in property <[string]> options;
+    in property <int> chosen;
+    in property <bool> locked;
+    callback edited(index: int);
+
+    property <bool> beside: label.preferred-width + all.preferred-width + (2 * root.options.length + 3) * Theme.gap <= root.width;
+
+    // The width decides on the layout, so the layout must not ask for a width.
+    min-width: 0;
+    preferred-width: 0;
+    horizontal-stretch: 1;
+    min-height: lines.preferred-height;
+    preferred-height: lines.preferred-height;
+    names-itself: true;
+    focused: scope.has-focus;
+    forward-focus: scope;
+    clicked => { scope.focus(); }
+
+    accessible-role: radio-group;
+    accessible-label: root.help.label;
+    accessible-description: root.spoken;
+    accessible-enabled: !root.locked;
+    accessible-item-count: root.options.length;
+    accessible-delegate-focus: root.chosen;
+
+    function pick(index: int) {
+        if index != root.chosen && index >= 0 && index < root.options.length && !root.locked {
+            root.edited(index);
+        }
+    }
+
+    Highlight {
+        y: 0;
+        height: parent.height - root.beneath;
+        focused: root.focused;
+        background: root.pointed ? Theme.hover : Theme.surface;
+    }
+
+    // Only to know how wide the options are.
+    all := HorizontalLayout {
+        x: 0;
+        visible: false;
+
+        for option in root.options: Label {
+            accessible-role: none;
+            text: option;
+        }
+    }
+
+    scope := FocusScope {
+        focus-on-click: false;
+        key-pressed(event) => {
+            // The same two keys in both layouts, because the length of a translation decides on it.
+            let by = event.text == Key.LeftArrow ? -1 : event.text == Key.RightArrow ? 1 : 0;
+            if by == 0 || !Keys.alone(event) {
+                return reject;
+            }
+            if !event.repeat {
+                root.pick(root.chosen + by);
+            }
+            return accept;
+        }
+    }
+
+    lines := VerticalLayout {
+        x: 0;
+        width: root.width;
+        padding-bottom: root.beneath;
+
+        VerticalLayout {
+            padding: 2px;
+
+            HorizontalLayout {
+                min-height: Theme.row - 4px;
+                padding-left: Theme.gap - 2px;
+
+                label := Label {
+                    accessible-role: none;
+                    horizontal-stretch: 1;
+                    text: root.help.label;
+                    wrap: word-wrap;
+                }
+
+                if root.beside: HorizontalLayout {
+                    for option[index] in root.options: Option {
+                        text: option;
+                        chosen: index == root.chosen;
+                        locked: root.locked;
+                        accessible-item-index: index;
+                        went-down => { scope.focus(); }
+                        acts => { root.pick(index); }
+                    }
+                }
+            }
+
+            if Describe.in-place && !root.help.description.is-empty: Description {
+                padding: Theme.gap - 2px;
+                padding-top: 0;
+                help: root.help;
+            }
+
+            if !root.beside: VerticalLayout {
+                // As far in as the entries of a list.
+                padding-left: 2 * Theme.gap;
+
+                for option[index] in root.options: Option {
+                    height: Theme.row - 4px;
+                    text: option;
+                    chosen: index == root.chosen;
+                    locked: root.locked;
+                    accessible-item-index: index;
+                    went-down => { scope.focus(); }
+                    acts => { root.pick(index); }
+                }
+            }
+        }
+
+        if !root.held.is-empty: Held { text: root.held; }
+    }
+}
+
+component Cut inherits Rectangle {
+    in property <TextHorizontalAlignment> horizontal-alignment <=> dots.horizontal-alignment;
+
+    // In some fonts the dots are as wide as the letters are high. The rest is room beside the text.
+    width: Theme.body + 3px;
+
+    dots := Label {
+        accessible-role: none;
+        text: "\u{2026}";
+        overflow: clip;
+    }
+}
+
+// Says that something can be written here.
+component Underline inherits Rectangle {
+    height: Theme.stroke;
+    background: Theme.control-line;
+}
+
+// A line of text that hands over what was typed with Enter, or when the focus moves on. Nothing is
+// handed over while typing, because the 1 of 1000 would already be a limit of its own.
+component Field inherits Rectangle {
+    in property <string> stored;
+    in property <string> hint;
+    in property <string> unit;
+    in property <bool> locked;
+    in property <InputType> input-type <=> input.input-type;
+    in property <TextHorizontalAlignment> horizontal-alignment <=> input.horizontal-alignment;
+    out property <bool> has-focus: input.has-focus;
+    out property <string> draft: input.text;
+    out property <bool> changed-by-hand;
+    // The text in the field was not taken.
+    out property <bool> refused;
+    // Says so until the focus moves again. The text itself is gone by then, or else it says so for as
+    // long as the text stands there.
+    out property <bool> complains;
+    in property <bool> wrong: root.refused;
+    // A text that was refused stays when the focus leaves, until it is changed or given up.
+    in property <bool> keeps;
+    // The ring of the focus says that something can be written here, so the line below does not.
+    in property <bool> ringed: root.has-focus;
+    in property <color> behind: Theme.surface;
+
+    in property <bool> preselected;
+    in property <bool> code;
+
+    // True means that the text was taken. Only then does it leave the field.
+    callback offered(text: string) -> bool;
+    callback entered(text: string);
+    // Esc put the old text back.
+    callback given-up();
+    callback left();
+    callback key-pressed(event: KeyEvent) -> EventResult;
+
+    property <int> moves: Describe.moves;
+    // Nobody has been here since the text was set.
+    property <bool> untouched: true;
+    // By a click, by Tab, which selects everything, or by the arrow keys.
+    property <bool> placed;
+
+    property <color> paper: root.wrong ? Theme.refused : root.behind;
+
+    height: Theme.body + 7px;
+    forward-focus: input;
+
+    public function write(text: string) {
+        root.set(text);
+        root.typed();
+    }
+
+    // For a screen reader, which has no Enter to say that it is done.
+    public function submit(text: string) -> bool {
+        input.text = text;
+        root.changed-by-hand = true;
+        let taken = root.offer();
+        if taken || !(input.has-focus || root.keeps) {
+            root.put-back();
+        }
+        return taken;
+    }
+
+    public function set-selection-offsets(anchor: int, focus: int) {
+        input.set-selection-offsets(anchor, focus);
+    }
+
+    function typed() {
+        root.changed-by-hand = true;
+        root.refused = false;
+        root.complains = false;
+    }
+
+    function offer() -> bool {
+        if !root.changed-by-hand {
+            return true;
+        }
+        // Locked while it was typed. The text is dropped, but there is nothing wrong with it.
+        if root.locked {
+            return false;
+        }
+        root.refused = !root.offered(input.text);
+        root.complains = root.refused;
+        return !root.refused;
+    }
+
+    function set(text: string) {
+        input.text = text;
+        root.placed = false;
+        if input.has-focus {
+            root.go-to-end();
+        }
+    }
+
+    // Slint takes an offset beyond the text for its end. Without the focus this would start the timer
+    // of the blinking caret, which then never stops.
+    function go-to-end() {
+        input.set-selection-offsets(1000000000, 1000000000);
+    }
+
+    public function put-back() {
+        root.set(root.stored);
+        root.changed-by-hand = false;
+        root.refused = false;
+    }
+
+    public function drop-draft() {
+        root.put-back();
+        root.complains = false;
+    }
+
+    public function finish() {
+        // What was refused with Enter is not asked for again.
+        if !root.refused {
+            root.complains = false;
+            root.offer();
+        }
+        if root.refused && root.keeps {
+            return;
+        }
+        root.put-back();
+        root.left();
+    }
+
+    init => { root.put-back(); }
+    changed stored => {
+        // Half of a number and half of another one would make a third.
+        if !root.changed-by-hand {
+            root.put-back();
+            root.untouched = !input.has-focus;
+        }
+    }
+    changed has-focus => {
+        if root.has-focus {
+            // Every field of a Mac selects its text after Tab, as on the other systems. Slint does not there.
+            if (root.untouched && root.preselected) || (Describe.tab-down && !root.locked) {
+                input.select-all();
+            } else if !root.placed {
+                root.go-to-end();
+            }
+            root.untouched = false;
+        }
+    }
+    changed moves => {
+        if input.has-focus {
+            root.complains = root.refused;
+        } else {
+            root.finish();
+        }
+    }
+
+    if root.wrong: Rectangle {
+        x: -4px;
+        width: parent.width + 8px;
+        border-radius: Theme.radius;
+        background: root.paper;
+    }
+
+    HorizontalLayout {
+        spacing: 4px;
+
+        view := Rectangle {
+            horizontal-stretch: 1;
+            clip: true;
+
+            input := TextInput {
+                property <length> slid;
+
+                // Room for the mark that says there is more.
+                x: self.has-focus ? self.slid.clamp(parent.width - self.width, 0) : 0;
+                width: max(parent.width, self.preferred-width + self.text-cursor-width);
+                height: parent.height;
+                accessible-role: none;
+                read-only: root.locked;
+                // Slint cannot elide a field, so a label stands in for it.
+                color: !self.has-focus ? transparent : root.locked ? Theme.quiet : Theme.text;
+                font-family: root.code ? Theme.code-font : "";
+                font-size: root.code ? Theme.code : Theme.body;
+                text-cursor-width: 2px;
+                selection-background-color: Theme.accent;
+                selection-foreground-color: Theme.on-accent;
+                vertical-alignment: center;
+
+                cursor-position-changed(at) => {
+                    // Also called for a text that was set, long after that.
+                    root.placed = self.has-focus;
+                    let mark = Theme.body + 5px;
+                    self.slid = self.slid.clamp(mark - at.x, view.width - mark - at.x);
+                }
+                edited => { root.typed(); }
+                accepted => {
+                    let text = self.text;
+                    // Nothing is an answer too, and may be refused.
+                    if text.is-empty {
+                        root.changed-by-hand = true;
+                    }
+                    if root.offer() {
+                        root.put-back();
+                        root.entered(text);
+                    }
+                }
+                key-pressed(event) => {
+                    // An input method still needs the keys while it composes a word.
+                    if !self.preedit-text.is-empty {
+                        return reject;
+                    }
+                    if event.text == Key.Escape && root.changed-by-hand {
+                        root.drop-draft();
+                        root.given-up();
+                        return accept;
+                    }
+                    // A held Enter says no more than one.
+                    if event.text == Key.Return && event.repeat {
+                        return accept;
+                    }
+                    return root.key-pressed(event);
+                }
+            }
+
+            if !input.has-focus: Label {
+                accessible-role: none;
+                width: parent.width;
+                height: parent.height;
+                horizontal-alignment: root.horizontal-alignment;
+                text: input.text;
+                font-family: input.font-family;
+                font-size: input.font-size;
+                color: root.locked ? Theme.quiet : Theme.text;
+            }
+
+            if input.text.is-empty && input.preedit-text.is-empty: Label {
+                accessible-role: none;
+                width: parent.width;
+                height: parent.height;
+                horizontal-alignment: root.horizontal-alignment;
+                text: root.hint;
+                color: Theme.quiet;
+            }
+
+            if input.has-focus && input.x < 0: Cut {
+                x: 0;
+                background: root.paper;
+            }
+
+            if input.has-focus && input.x + input.width > view.width + 1px: Cut {
+                x: parent.width - self.width;
+                horizontal-alignment: right;
+                background: root.paper;
+            }
+        }
+
+        if !root.unit.is-empty && !input.text.is-empty: QuietLabel {
+            accessible-role: none;
+            text: root.unit;
+            // The quiet colour is too faint on the other one.
+            color: root.wrong ? Theme.text : Theme.quiet;
+        }
+    }
+
+    if !root.locked && !root.wrong && !root.ringed: Underline {
+        y: parent.height - self.height;
+    }
+}
+
+export component Number inherits Part {
+    in property <int> value;
+    in property <int> minimum;
+    // At most 10,000,000. Slint reads a number as a 32-bit float, which is exact up to 16,777,216.
+    in property <int> maximum;
+    // What 0 reads as if it stands for no limit. Empty if there has to be a number.
+    in property <string> no-limit;
+    in property <string> unit;
+    // Names the limits. It shows when a number was not taken.
+    in property <string> limits;
+    in property <bool> locked;
+    callback edited(value: int);
+
+    // Not for a value from the settings, which nobody typed here.
+    property <bool> too-large: field.changed-by-hand && field.draft.to-float() > root.maximum;
+
+    names-itself: true;
+    focused: field.has-focus;
+    forward-focus: field;
+    clicked => { field.focus(); }
+
+    accessible-role: spinbox;
+    // The value has to stay a number, or it would no longer be one for a screen reader.
+    accessible-label: root.unit.is-empty ? root.help.label : root.help.label + ", " + root.unit;
+    accessible-description: root.spoken;
+    accessible-enabled: !root.locked;
+    accessible-read-only: root.locked;
+    accessible-value: field.draft.is-empty ? root.no-limit : field.draft;
+    accessible-value-minimum: root.no-limit.is-empty ? root.minimum : 0;
+    accessible-value-maximum: root.maximum;
+    accessible-value-step: 1;
+    accessible-action-set-value(text) => {
+        if !root.locked {
+            field.submit(text);
+        }
+    }
+    accessible-action-increment => { root.step(1); }
+    accessible-action-decrement => { root.step(-1); }
+    accessible-action-set-selection-offsets(anchor, focus) => { field.set-selection-offsets(anchor, focus); }
+
+    function take(text: string) -> bool {
+        let number = text.to-float();
+        let whole = text.is-float() && number == floor(number);
+        let none = !root.no-limit.is-empty && (text.is-empty || (whole && number == 0));
+        if root.locked || (!none && (!whole || number < root.minimum || number > root.maximum)) {
+            return false;
+        }
+        if number != root.value {
+            root.edited(number);
+        }
+        return true;
+    }
+
+    // From what stands in the field, like the arrow keys, or a draft would undo the step later.
+    function step(by: int) {
+        if !root.locked && !field.draft.is-empty {
+            field.submit(root.next-to(field.draft.to-float(), by));
+        }
+    }
+
+    // No limit has no neighbours. One step from it would be the strictest limit there is.
+    pure function next-to(number: int, by: int) -> int {
+        if number == 0 && !root.no-limit.is-empty {
+            return 0;
+        }
+        return (number + by).clamp(root.minimum, root.maximum);
+    }
+
+    Highlight {
+        y: 0;
+        height: parent.height - root.beneath;
+        focused: root.focused;
+        background: root.pointed ? Theme.hover : Theme.surface;
+    }
+
+    Line {
+        padding-bottom: root.beneath;
+        help: root.help;
+        note: field.complains || root.too-large ? root.limits : "";
+        held: root.held;
+
+        field := Field {
+            width: Theme.short-field;
+            input-type: number;
+            horizontal-alignment: right;
+            wrong: self.refused || root.too-large;
+            behind: root.pointed ? Theme.hover : Theme.surface;
+            stored: root.value == 0 && !root.no-limit.is-empty ? "" : root.value;
+            hint: root.no-limit;
+            unit: root.unit;
+            locked: root.locked;
+            offered(text) => { return root.take(text); }
+            key-pressed(event) => {
+                let by = event.text == Key.UpArrow ? 1 : event.text == Key.DownArrow ? -1 : 0;
+                if by == 0 || root.locked || !Keys.alone(event) {
+                    return reject;
+                }
+                if !self.draft.is-empty {
+                    self.write(root.next-to(self.draft.to-float(), by));
+                }
+                return accept;
+            }
+        }
+    }
+}
+
+export component TextLine inherits Part {
+    in property <string> value;
+    // Shows while there is no text.
+    in property <string> hint;
+    // Why the last text was not taken.
+    in property <string> refusal;
+    // What the text belongs to, for a line that shows one thing after another. What was typed for one of
+    // them is dropped when the next one comes.
+    in property <string> subject;
+    in property <bool> locked;
+    // The old text is selected when the focus first gets here, so that typing replaces it. For a new
+    // name in the place of an old one.
+    in property <bool> preselected;
+    // In the font for code, for example a search pattern.
+    in property <bool> code;
+    // True if the text is taken. An empty one comes with Enter even if nothing was typed.
+    callback edited(text: string) -> bool;
+    // Enter was pressed and the text is taken, or was not changed.
+    callback accepted();
+
+    // The refusal of the text that stands there. Others may share the property.
+    property <string> said;
+    changed subject => { field.drop-draft(); }
+
+    // The field takes its share of the width, so the layout must not ask for a width.
+    min-width: 0;
+    preferred-width: 0;
+    horizontal-stretch: 1;
+    min-height: line.preferred-height;
+    preferred-height: line.preferred-height;
+    names-itself: true;
+    focused: field.has-focus;
+    forward-focus: field;
+    clicked => { field.focus(); }
+
+    accessible-role: text-input;
+    accessible-label: root.help.label;
+    accessible-description: root.spoken;
+    accessible-enabled: !root.locked;
+    accessible-read-only: root.locked;
+    accessible-value: field.draft;
+    accessible-placeholder-text: root.hint;
+    accessible-action-set-value(text) => {
+        if !root.locked {
+            field.submit(text);
+        }
+    }
+    accessible-action-set-selection-offsets(anchor, focus) => { field.set-selection-offsets(anchor, focus); }
+
+    Highlight {
+        y: 0;
+        height: parent.height - root.beneath;
+        focused: root.focused;
+        background: root.pointed ? Theme.hover : Theme.surface;
+    }
+
+    line := Line {
+        x: 0;
+        width: root.width;
+        padding-bottom: root.beneath;
+        help: root.help;
+        note: field.complains ? root.said : "";
+        held: root.held;
+
+        field := Field {
+            // The same for all of them, whatever their labels.
+            width: (root.width / 2).clamp(180px, 360px);
+            behind: root.pointed ? Theme.hover : Theme.surface;
+            stored: root.value;
+            hint: root.hint;
+            locked: root.locked;
+            preselected: root.preselected;
+            code: root.code;
+            keeps: true;
+            offered(text) => {
+                let taken = root.edited(text);
+                if !taken {
+                    root.said = root.refusal;
+                }
+                return taken;
+            }
+            entered => {
+                if !root.locked {
+                    root.accepted();
+                }
+            }
+        }
+    }
+}
+
+component Remove inherits Word {
+    in property <string> entry;
+    // A click that may still be the second half of the one before.
+    in property <bool> too-soon;
+    callback used();
+
+    room: Theme.gap;
+    subject: root.entry;
+    chosen => {
+        if !self.too-soon {
+            self.used();
+        }
+    }
+
+    accessible-description: root.entry;
+    accessible-action-default => { root.used(); }
+}
+
+component Entry inherits Press {
+    in property <string> text;
+    in property <color> ink: Theme.text;
+    in property <bool> focused;
+    in property <bool> locked;
+    // Empty for an entry that cannot be removed.
+    in property <string> remove;
+    callback removed();
+    property <bool> offers: !root.remove.is-empty && !root.locked && (root.has-hover || root.focused);
+
+    height: Theme.row;
+
+    Highlight {
+        focused: root.focused;
+        background: root.has-hover && !root.locked ? Theme.hover : transparent;
+    }
+
+    HorizontalLayout {
+        padding-left: Theme.gap;
+        // The text ends where the line below it does.
+        padding-right: root.offers ? 0 : Theme.gap;
+        spacing: Theme.gap;
+
+        Label {
+            accessible-role: none;
+            horizontal-stretch: 1;
+            text: root.text;
+            color: root.locked ? Theme.quiet : root.ink;
+        }
+
+        if root.offers: Remove {
+            text: root.remove;
+            entry: root.text;
+            used => { root.removed(); }
+        }
+    }
+
+    // Where the field has its own while the entry is being written.
+    if !root.locked && !root.focused: Underline {
+        x: Theme.gap;
+        y: parent.height - 5px;
+        width: parent.width - 2 * Theme.gap;
+    }
+}
+
+// Why a line was not taken, below that line.
+component Refusal inherits HorizontalLayout {
+    in property <string> note;
+
+    padding: Theme.gap;
+    padding-top: 0;
+    padding-left: 3 * Theme.gap;
+
+    Sentence {
+        text: root.note;
+        color: Theme.wrong;
+        accessible-role: text;
+        accessible-live-region: polite;
+    }
+}
+
+// What just happened to a list. The next click or key may still be meant for how it was before.
+enum Lately { nothing, removed, opened, moved, closed }
+
+// The line that adds is always in sight. More than six entries scroll below it, and only the visible
+// ones are built.
+export component EntryList inherits Part {
+    in property <[string]> entries;
+    // What the line above the entries says, for example "Add an app".
+    in property <string> add;
+    in property <string> remove;
+    // Why the last text was not taken.
+    in property <string> refusal;
+    // Stands in its place when an entry was emptied, for example "Press Delete to remove it." No callback
+    // gets an empty text, so the screen cannot say it then.
+    in property <string> emptied;
+    in property <bool> locked;
+    // True if the text is taken. An empty one never gets here. The list shows its end after that, so
+    // a new entry belongs there.
+    callback added(text: string) -> bool;
+    // The list may have changed since the entry was opened. Refuse if `was` does not stand there.
+    callback edited(index: int, was: string, text: string) -> bool;
+    callback removed(index: int, was: string);
+
+    // The entry that the keys work on. The one before the first is the line that adds.
+    property <int> current: -1;
+    property <bool> writing;
+    property <bool> adds;
+    // The key that opened the line is still held, as far as anyone knows.
+    property <bool> opening;
+    property <string> was;
+    // Why the text that stands there was refused. Others may share the property.
+    property <string> said;
+    property <Lately> lately;
+    // Gone for a moment after it was used. The next entry moves up under the pointer, which may be in
+    // the middle of a double click.
+    property <string> removal: root.lately == Lately.removed ? "" : root.remove;
+    // Other entries stand under the pointer than a moment ago.
+    property <bool> shifted: root.lately == Lately.removed || root.lately == Lately.moved;
+    // A line that is open stays when the list is locked.
+    property <bool> can-add: !root.locked || (root.writing && root.adds);
+    property <int> first: root.can-add ? -1 : 0;
+    // How many lines there are to go through.
+    property <int> count: root.entries.length - root.first;
+    property <int> open: root.writing && !root.adds ? root.current : -1;
+    // A line whose text was refused stays open when the focus leaves it.
+    property <bool> at-work: root.writing && (field.has-focus || !field.refused);
+
+    property <length> all: root.entries.length * Theme.row;
+    property <bool> scrolls: root.entries.length > 6;
+    // The half row says that the list goes on.
+    property <length> view: root.scrolls ? round(5.5 * Theme.row / 1phx) * 1phx : root.all;
+    property <length> hidden: root.all - root.view;
+    // The scroll mark has it to itself.
+    property <length> rail: root.scrolls ? Theme.rail : 0;
+    property <length> wide: root.width - 2 * Theme.gap - root.rail;
+
+    names-itself: true;
+    head: heading.height;
+    focused: scope.has-focus || root.at-work;
+    forward-focus: scope;
+    clicked => { root.stop(); }
+
+    accessible-role: list;
+    accessible-label: root.help.label;
+    accessible-description: root.spoken;
+    accessible-enabled: !root.locked;
+    accessible-item-count: root.count;
+    accessible-delegate-focus: root.current - root.first;
+
+    changed count => {
+        root.current = root.writing && root.adds ? -1 : max(min(root.current, root.entries.length - 1), root.first);
+    }
+
+    function offer(text: string) -> bool {
+        if root.adds && text.is-empty {
+            return true;
+        }
+        let taken = !text.is-empty && (root.adds ? root.added(text) : root.edited(root.current, root.was, text));
+        if !taken {
+            root.said = text.is-empty && !root.emptied.is-empty ? root.emptied : root.refusal;
+        } else if root.adds {
+            root.show(root.entries.length - 1);
+        }
+        return taken;
+    }
+
+    // True if the list had to move for it.
+    function show(index: int) -> bool {
+        let top = index * Theme.row;
+        // With the half row that comes after it, clear of the fade.
+        let bottom = min(top + 1.5 * Theme.row, root.all);
+        let shift = top < -rows.content-y ? -top : bottom > root.view - rows.content-y ? root.view - bottom : rows.content-y;
+        if index < 0 || shift == rows.content-y {
+            return false;
+        }
+        rows.content-y = shift;
+        return true;
+    }
+
+    // Slint would keep the wheel at the end of the list. Only a Flickable with nothing to scroll leaves
+    // it to the one around it, so for this one turn there is nothing. After that the list measures itself
+    // again.
+    function turn(by: length) -> EventResult {
+        let shift = (rows.content-y + by).clamp(-root.hidden, 0);
+        if shift == rows.content-y {
+            rows.content-height = 0;
+            return reject;
+        }
+        rows.content-y = shift;
+        return accept;
+    }
+
+    function go(by: int) {
+        root.current += by;
+        root.lately = Lately.nothing;
+        root.show(root.current);
+    }
+
+    function write(index: int, was: string) {
+        // A click just beside the text of the open line.
+        if index == root.open {
+            field.focus();
+            return;
+        }
+        root.close();
+        root.current = min(index, root.entries.length - 1);
+        // Handing over the last one may have moved the others.
+        if root.locked || index >= root.entries.length || root.entries[index] != was {
+            scope.focus();
+            return;
+        }
+        root.adds = false;
+        root.start(was);
+        if root.show(index) {
+            root.happened(Lately.moved);
+        }
+    }
+
+    function write-new() {
+        if root.writing && root.adds {
+            field.focus();
+            return;
+        }
+        root.close();
+        root.current = root.first;
+        if root.locked {
+            scope.focus();
+            return;
+        }
+        root.adds = true;
+        root.start("");
+    }
+
+    function start(was: string) {
+        root.was = was;
+        root.writing = true;
+        root.opening = false;
+        root.happened(Lately.opened);
+        field.put-back();
+        field.focus();
+    }
+
+    // Hands over what was typed. There is only one line to write in, so a refused text goes.
+    function close() {
+        field.finish();
+        field.put-back();
+        root.writing = false;
+    }
+
+    function stop() {
+        field.finish();
+        scope.focus();
+    }
+
+    function happened(what: Lately) {
+        root.lately = what;
+        moment.restart();
+    }
+
+    function drop(index: int, was: string) {
+        if index >= 0 && index < root.entries.length && !root.locked {
+            root.close();
+            scope.focus();
+            root.current = index;
+            root.removed(index, was);
+        }
+    }
+
+    moment := Timer {
+        interval: root.lately == Lately.closed ? 1s : 500ms;
+        running: root.lately != Lately.nothing;
+        triggered => { root.lately = Lately.nothing; }
+    }
+
+    scope := FocusScope {
+        focus-on-click: false;
+        // Shift and Tab in the field would only come out here.
+        focus-on-tab-navigation: !root.writing;
+        // Back to a refused text.
+        changed has-focus => {
+            if self.has-focus && root.writing {
+                field.focus();
+            }
+        }
+        key-pressed(event) => {
+            if root.writing {
+                if event.text == Key.Escape {
+                    root.stop();
+                    return accept;
+                }
+                return reject;
+            }
+            if Keys.press(event) {
+                if !event.repeat {
+                    if root.current >= 0 {
+                        root.write(root.current, root.entries[root.current]);
+                    } else {
+                        root.write-new();
+                    }
+                    root.opening = root.writing;
+                }
+            } else if event.text == Key.UpArrow && root.current > root.first {
+                root.go(-1);
+            } else if event.text == Key.DownArrow && root.current < root.entries.length - 1 {
+                root.go(1);
+            } else if Keys.remove(event) {
+                // Right after Enter it was meant for the text, which is no longer open. An entry that was
+                // out of sight only comes back into it.
+                if !event.repeat && !(event.text == Key.Backspace && root.lately == Lately.closed) && !root.show(root.current) {
+                    root.drop(root.current, root.entries[root.current]);
+                }
+            } else {
+                return reject;
+            }
+            // The box of a high list may lie on the line that the keys work on.
+            Describe.close();
+            return accept;
+        }
+
+        // Where a list that is locked and has no entries has nothing else to show the focus on.
+        Highlight {
+            y: 0;
+            height: heading.height;
+            focused: scope.has-focus && root.count == 0;
+        }
+
+        VerticalLayout {
+            padding-bottom: root.beneath;
+
+            heading := Line { help: root.help; }
+
+            add := VerticalLayout {
+                padding-left: 2 * Theme.gap;
+                padding-right: root.rail;
+
+                if root.can-add: Entry {
+                    text: root.writing && root.adds ? "" : root.add;
+                    ink: Theme.quiet;
+                    focused: scope.has-focus && root.current < 0;
+                    acts => {
+                        if !root.shifted {
+                            root.write-new();
+                        }
+                    }
+
+                    accessible-role: button;
+                    accessible-label: root.add;
+                    accessible-item-index: 0;
+                    accessible-action-default => { root.write-new(); }
+                }
+            }
+
+            if field.complains && root.adds && !root.said.is-empty: Refusal { note: root.said; }
+
+            place := Rectangle {
+                height: root.view;
+
+                rows := ListView {
+                    x: 2 * Theme.gap;
+                    width: root.wide;
+
+                    for entry[index] in root.entries: Entry {
+                        width: root.wide;
+                        text: index == root.open ? "" : entry;
+                        remove: index == root.open ? "" : root.removal;
+                        locked: root.locked;
+                        focused: scope.has-focus && index == root.current;
+                        scroll-event(event) => { return root.turn(event.delta-y); }
+                        subject: entry;
+                        acts => {
+                            if !root.shifted {
+                                root.write(index, entry);
+                            }
+                        }
+                        removed => {
+                            root.drop(index, entry);
+                            root.happened(Lately.removed);
+                        }
+
+                        accessible-role: list-item;
+                        accessible-label: entry;
+                        accessible-enabled: !root.locked;
+                        accessible-item-index: index - root.first;
+                        accessible-item-selectable: true;
+                        accessible-item-selected: index == root.current;
+                        accessible-action-default => { root.write(index, entry); }
+                    }
+                }
+            }
+
+            if field.complains && !root.adds && !root.said.is-empty: Refusal { note: root.said; }
+
+            if !root.held.is-empty: Held { text: root.held; }
+        }
+
+        // Lies on the line that is being written. An entry goes out of sight with the others, and not
+        // away, or what was typed would be lost. Slint sends keys to a field that is cut off only if
+        // a Flickable does it.
+        Flickable {
+            x: 2 * Theme.gap;
+            y: root.adds ? add.y : place.y;
+            width: root.wide;
+            height: root.adds ? Theme.row : place.height;
+            content-height: self.height;
+            visible: root.writing;
+
+            Rectangle {
+                y: root.adds ? 0 : rows.content-y + root.current * Theme.row;
+                height: Theme.row;
+
+                Highlight {
+                    focused: root.at-work;
+                    background: Theme.surface;
+                }
+
+                field := Field {
+                    keeps: true;
+                    x: Theme.gap;
+                    width: (remove.visible ? remove.x : parent.width - Theme.gap) - self.x;
+                    stored: root.was;
+                    locked: root.locked;
+                    ringed: true;
+                    offered(text) => { return root.offer(text); }
+                    entered(text) => {
+                        // Goes on with the next new one until nothing is typed.
+                        if !root.adds || text.is-empty {
+                            root.stop();
+                            root.happened(Lately.closed);
+                        }
+                    }
+                    given-up => { root.stop(); }
+                    key-pressed(event) => {
+                        if event.repeat && root.opening {
+                            return accept;
+                        }
+                        root.opening = false;
+                        root.show(root.open);
+                        return reject;
+                    }
+                    left => { root.writing = false; }
+
+                    accessible-role: text-input;
+                    accessible-label: root.adds ? root.add : root.help.label;
+                    accessible-read-only: root.locked;
+                    accessible-value: self.draft;
+                    accessible-action-set-value(text) => {
+                        if self.submit(text) {
+                            root.stop();
+                        }
+                    }
+                    accessible-action-set-selection-offsets(anchor, focus) => { self.set-selection-offsets(anchor, focus); }
+                }
+
+                // A finger that taps an entry opens it, so the word has to be here too.
+                remove := Remove {
+                    x: parent.width - self.width;
+                    width: self.preferred-width;
+                    visible: !root.adds && !root.locked && !root.removal.is-empty;
+                    text: root.removal;
+                    entry: root.was;
+                    too-soon: root.lately == Lately.opened || root.lately == Lately.moved;
+                    used => {
+                        field.put-back();
+                        root.drop(root.current, root.was);
+                        root.happened(Lately.removed);
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            x: 2 * Theme.gap;
+            y: place.y;
+            width: parent.width - self.x;
+            height: place.height;
+
+            Fade {
+                width: root.wide;
+                x: 0;
+                content: root.all;
+                offset: rows.content-y;
+            }
+
+            ScrollMark {
+                inset: 4px;
+                view: root.view;
+                content: root.all;
+                offset <=> rows.content-y;
+            }
+        }
+    }
+}
+
+export component Button inherits Part {
+    in property <bool> locked;
+    // For the one button that does what the page is for. Not for one that deletes or forgets.
+    in property <bool> primary;
+    callback chosen();
+
+    property <bool> filled: root.primary && !root.locked;
+    // Away from the text on it, so that this stays legible.
+    property <color> pressed-into: Theme.on-accent.to-hsv().value < 0.5 ? white : black;
+
+    // The box has the whole label where the button cuts it.
+    names-itself: label.preferred-width <= label.width;
+    pointed: face.has-hover;
+    focused: scope.has-focus;
+    forward-focus: scope;
+
+    accessible-role: button;
+    accessible-label: root.help.label;
+    accessible-description: root.spoken;
+    accessible-enabled: !root.locked;
+    accessible-action-default => { root.choose(); }
+
+    function choose() {
+        if !root.locked {
+            root.chosen();
+        }
+    }
+
+    VerticalLayout {
+        padding-bottom: root.beneath;
+
+        HorizontalLayout {
+            alignment: start;
+            height: max(Theme.row, label.preferred-height + 8px);
+
+            // Only the button itself, which is as wide as its label.
+            face := Press {
+                subject: root.help.label;
+                went-down => {
+                    // One that does nothing takes nothing away either.
+                    if !root.locked {
+                        scope.focus();
+                    }
+                }
+                acts => { root.choose(); }
+
+                Rectangle {
+                    border-radius: Theme.radius;
+                    border-width: root.focused ? 2px : root.filled ? 0 : 1px;
+                    border-color: root.focused ? Theme.focus : Theme.control-line;
+                    background: face.has-hover && !root.locked && !root.filled ? Theme.hover : Theme.surface;
+
+                    if root.filled: Rectangle {
+                        // Free of the ring, which has the same colour.
+                        property <length> inset: root.focused ? 4px : 0;
+
+                        width: parent.width - 2 * self.inset;
+                        height: parent.height - 2 * self.inset;
+                        border-radius: max(0px, Theme.field-radius - self.inset);
+                        border-width: Theme.outline ? (Theme.dyed ? 2px : Theme.stroke) : 0;
+                        border-color: Theme.outline-ink;
+                        background: Theme.hc ? Theme.accent : Theme.accent.mix(root.pressed-into, face.pressed ? 0.76 : face.has-hover ? 0.88 : 1);
+                    }
+                }
+
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 12px;
+
+                    label := Label {
+                        accessible-role: none;
+                        horizontal-alignment: center;
+                        text: root.help.label;
+                        // Without a box there is no other place for the whole of it.
+                        wrap: Describe.in-place ? word-wrap : no-wrap;
+                        color: root.locked ? Theme.quiet : root.filled ? Theme.on-accent : Theme.text;
+                        font-weight: root.filled ? Theme.on-accent-weight : 400;
+                    }
+                }
+
+                if face.has-hover && !root.locked: Rectangle {
+                    width: min(label.width, label.preferred-width);
+                    y: min(parent.height - 3px, (parent.height + label.preferred-height) / 2);
+                    height: Theme.stroke;
+                    background: label.color;
+                }
+
+                scope := FocusScope {
+                    focus-on-click: false;
+                    key-pressed(event) => {
+                        if !Keys.press(event) {
+                            return reject;
+                        }
+                        if !event.repeat {
+                            Describe.close();
+                            root.choose();
+                        }
+                        return accept;
+                    }
+                }
+            }
+        }
+
+        if Describe.in-place && !root.help.description.is-empty: Description {
+            padding-left: 0;
+            padding-top: 4px;
+            help: root.help;
+        }
+
+        if !root.held.is-empty: Held {
+            padding-left: 0;
+            padding-top: 4px;
+            text: root.held;
+        }
+    }
+}
+
+// Says something about the whole page, at its top. If it names a setting, a click or Enter opens that.
+export component Notice inherits Part {
+    in property <string> text;
+    // What stands at the end if there is something to open, for example "Change".
+    in property <string> word;
+    // The whole bar opens it, with or without a word. Before this ends or the notice goes, the screen moves
+    // the focus on. Otherwise it is lost with the notice, and no key reaches the screen any more.
+    in property <bool> opens: !root.word.is-empty;
+    // It appeared just now, so a screen reader says it at once.
+    in property <bool> fresh;
+    callback opened();
+
+    property <bool> has-keys;
+    changed opens => { root.has-keys = false; }
+
+    help: { label: root.text };
+    names-itself: true;
+    focused: root.opens && root.has-keys;
+
+    Highlight {
+        focused: root.focused;
+        background: Theme.hover;
+    }
+
+    HorizontalLayout {
+        padding: Theme.gap;
+        spacing: 2 * Theme.gap;
+
+        Sentence {
+            horizontal-stretch: 1;
+            text: root.text;
+            color: Theme.text;
+        }
+
+        if root.opens: QuietLabel {
+            accessible-role: none;
+            text: root.word.is-empty ? "\u{203a}" : root.word;
+            color: root.pointed ? Theme.text : Theme.quiet;
+        }
+    }
+
+    if !root.opens: Rectangle {
+        accessible-role: AccessibleRole.text;
+        accessible-label: root.text;
+        accessible-live-region: root.fresh ? polite : off;
+    }
+
+    if root.opens: Press {
+        subject: root.text;
+        went-down => { scope.focus(); }
+        acts => { root.opened(); }
+
+        scope := FocusScope {
+            focus-on-click: false;
+            key-pressed(event) => {
+                if !Keys.press(event) {
+                    return reject;
+                }
+                if !event.repeat {
+                    root.opened();
+                }
+                return accept;
+            }
+            changed has-focus => { root.has-keys = self.has-focus; }
+
+            accessible-role: button;
+            accessible-label: root.word.is-empty ? root.text : root.text + " " + root.word;
+            accessible-live-region: root.fresh ? polite : off;
+            accessible-action-default => { root.opened(); }
+        }
+    }
+}
+
+// Leads to a screen of its own, and says in a few words what is set there.
+export component Link inherits Part {
+    // For example "3 rules".
+    in property <string> state;
+    in property <bool> locked;
+    callback opened();
+
+    names-itself: true;
+    focused: scope.has-focus;
+    forward-focus: scope;
+
+    accessible-role: button;
+    accessible-label: root.state.is-empty ? root.help.label : root.help.label + ", " + root.state;
+    accessible-description: root.spoken;
+    accessible-enabled: !root.locked;
+    accessible-action-default => { root.open(); }
+
+    function open() {
+        if !root.locked {
+            root.opened();
+        }
+    }
+
+    Highlight {
+        y: 0;
+        height: parent.height - root.beneath;
+        focused: root.focused;
+        background: root.pointed ? Theme.hover : Theme.surface;
+    }
+
+    Press {
+        subject: root.help.label;
+        went-down => { scope.focus(); }
+        acts => {
+            if line.is-hit(self.pressed-x, self.pressed-y, scope.width) {
+                root.open();
+            }
+        }
+    }
+
+    line := Line {
+        padding-bottom: root.beneath;
+        help: root.help;
+        held: root.held;
+
+        scope := FocusScope {
+            focus-on-click: false;
+            key-pressed(event) => {
+                if !Keys.press(event) {
+                    return reject;
+                }
+                if !event.repeat {
+                    Describe.close();
+                    root.open();
+                }
+                return accept;
+            }
+
+            HorizontalLayout {
+                spacing: Theme.gap;
+
+                Label {
+                    accessible-role: none;
+                    text: root.state;
+                    color: Theme.quiet;
+                }
+
+                Label {
+                    accessible-role: none;
+                    text: "\u{203a}";
+                    color: root.locked ? Theme.quiet : Theme.text;
+                }
+            }
+        }
+    }
+}
+
+// The heading of a table with a fixed set of names. Its lines go inside. The heading takes no focus,
+// so give the lines its description. With Describe.in-place give them none, or it stands there twice.
+export component Table inherits VerticalLayout {
+    in property <Help> help;
+    in property <string> held;
+
+    accessible-role: groupbox;
+    accessible-label: root.help.label;
+    accessible-description: heading.spoken;
+    padding-bottom: heading.beneath;
+
+    heading := Part {
+        help: root.help;
+        held: root.held;
+        names-itself: true;
+
+        Line {
+            help: root.help;
+            held: root.held;
+        }
+    }
+
+    VerticalLayout {
+        padding-left: 2 * Theme.gap;
+
+        @children
+    }
+}

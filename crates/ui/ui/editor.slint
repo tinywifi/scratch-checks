@@ -1,0 +1,990 @@
+import { Theme } from "theme.slint";
+import { Describe, Described, Help } from "describe.slint";
+import { Button, Calm, Keys, Label, Notice, QuietLabel } from "parts.slint";
+import { Fade, ScrollMark } from "list.slint";
+
+export struct EditorWords {
+    text: Help,
+    title: Help,
+    // Opens and closes the lines for it.
+    find: Help,
+    wanted: Help,
+    match-case: Help,
+    previous: Help,
+    next: Help,
+    replacement: Help,
+    replace: Help,
+    replace-all: Help,
+    finish: Help,
+    // The two answers to the question. This one opens nothing.
+    keep: Help,
+    open: Help,
+}
+
+// What the field holds of the text. A long text is there only near the view, because Slint lays out
+// a whole field anew with every letter. All places are bytes of the whole text.
+export struct EditorPart {
+    text: string,
+    start: int,
+    end: int,
+    total: int,
+    // The selection, which may reach out of the part.
+    anchor: int,
+    cursor: int,
+}
+
+// With the selection, or at the cursor.
+export enum EditorAct {
+    // Nothing, so that only the cursor comes into view.
+    show,
+    undo,
+    redo,
+    all,
+    copy,
+    // These two change nothing yet, because the clipboard answers later.
+    cut,
+    paste,
+    // What it has answered.
+    take,
+    // The cursor goes to the start or the end of the selection, which ends there.
+    before,
+    after,
+    next,
+    previous,
+    replace,
+    replace-all,
+}
+
+export global Editor {
+    in property <EditorWords> words;
+    // Goes up when the app has another text: at the opening, and after a save in the other program.
+    in property <int> loads;
+    // Goes up when the clipboard has answered.
+    in property <int> answers;
+    in-out property <string> title;
+    in property <bool> code;
+    // Text that starts from the right, which Slint would leave at the left edge.
+    in property <bool> rtl;
+    in property <string> counts;
+    // Such as what is lost by saving.
+    in property <string> note;
+
+    in-out property <bool> finding;
+    // The search is open and the focus is not in the text, so Esc closes the search and F3 or Enter in its
+    // fields goes on. The screen says it, for the footer.
+    in-out property <bool> searching;
+    in-out property <string> wanted;
+    in-out property <string> replacement;
+    in-out property <bool> match-case;
+    // "3 of 12", or a sentence.
+    in property <string> status;
+
+    // Says which other program has the clip. The text can only be read then.
+    in property <string> outside;
+    // Stands in the place of everything until it is answered.
+    in property <string> question;
+
+    // The app knows the selection. Each of these answers with the part to show then, which is the one
+    // around the cursor. Only `all` and `copy` leave the part as it is. `page` is about how many
+    // letters are on the screen.
+    // shortcut: all of it runs on the thread of the window. "Replace all" of 120,000 places in 1 MB took
+    // 109 ms with the next frame, and Ctrl+Z 44 ms, so 20 MB would take about 2 seconds. Do it on
+    // another thread when people edit texts of more than about 5 MB.
+    callback act(what: EditorAct, page: int) -> EditorPart;
+    // The cursor goes there. The other end of the selection stays where it is if `extend` is set.
+    callback go(to: int, extend: bool, page: int) -> EditorPart;
+    // The part around `at`, and the selection stays.
+    callback view(at: int, page: int) -> EditorPart;
+    // The field has this selection now, which may be only as much of the whole one as it can hold.
+    // Answers whether there is more of it.
+    callback selected(anchor: int, cursor: int) -> bool;
+    // The field holds this now, in the place of the part, with its cursor at `cursor` of it. Answers with
+    // the new length of all.
+    callback typed(text: string, cursor: int) -> int;
+    // Nothing was typed for a moment.
+    callback rested();
+    // The title is another one now.
+    callback titled();
+    // The keys that work are others now.
+    callback footer-changed();
+    // Other words to look for, or another case.
+    callback searched();
+    callback finished();
+    callback answered(open: bool);
+}
+
+// One line of text that is handed over with every letter.
+component Field inherits Described {
+    in-out property <string> text <=> input.text;
+    // Quiet at the right end.
+    in property <string> status;
+    callback edited();
+    // `again` while the key is held.
+    callback entered(back: bool, again: bool);
+
+    height: Theme.row;
+    min-width: 60px;
+    horizontal-stretch: 1;
+    names-itself: input.text.is-empty;
+    focused: input.has-focus;
+    forward-focus: input;
+    clicked => { input.focus(); }
+
+    if root.focused: Rectangle {
+        x: -Theme.gap;
+        width: parent.width + 2 * Theme.gap;
+        border-radius: Theme.radius;
+        border-width: 2px;
+        border-color: Theme.dyed ? Theme.focus : Theme.accent;
+    }
+
+    if !root.focused: Rectangle {
+        y: parent.height - 5px;
+        height: 1px;
+        background: Theme.mark;
+    }
+
+    HorizontalLayout {
+        spacing: Theme.gap;
+
+        view := Rectangle {
+            horizontal-stretch: 1;
+            min-width: 0;
+            clip: true;
+
+            changed width => { input.slide(); }
+
+            input := TextInput {
+                property <length> slid;
+                property <length> cursor-x;
+
+                function slide() {
+                    self.slid = min(self.slid.clamp(-self.cursor-x, view.width - self.text-cursor-width - self.cursor-x), 0px);
+                }
+
+                x: self.has-focus ? self.slid : 0;
+                width: max(parent.width, self.preferred-width + self.text-cursor-width);
+                // Slint cannot elide a field, so a label stands in for it.
+                color: self.has-focus ? Theme.text : transparent;
+                font-size: Theme.body;
+                text-cursor-width: 2px;
+                selection-background-color: Theme.accent;
+                selection-foreground-color: Theme.on-accent;
+                vertical-alignment: center;
+                accessible-label: root.help.label;
+                accessible-description: root.spoken;
+
+                cursor-position-changed(at) => {
+                    self.cursor-x = at.x;
+                    self.slide();
+                }
+                edited => { root.edited(); }
+                key-pressed(event) => {
+                    // An input method still needs the keys while it composes a word.
+                    if !self.preedit-text.is-empty {
+                        return reject;
+                    }
+                    if event.text == Key.Return {
+                        root.entered(event.modifiers.shift, event.repeat);
+                        return accept;
+                    }
+                    return reject;
+                }
+            }
+
+            if !input.has-focus || input.text.is-empty: Label {
+                accessible-role: none;
+                width: parent.width;
+                height: parent.height;
+                text: !input.text.is-empty ? input.text : input.preedit-text.is-empty ? root.help.label : "";
+                color: input.text.is-empty ? Theme.quiet : Theme.text;
+            }
+        }
+
+        if !root.status.is-empty: QuietLabel {
+            accessible-role: none;
+            text: root.status;
+        }
+    }
+}
+
+// Looks like an option of a Choice.
+component Toggle inherits Described {
+    in property <bool> on;
+    callback turned();
+
+    names-itself: label.preferred-width <= label.width;
+    height: Theme.row;
+    focused: scope.has-focus;
+    forward-focus: scope;
+    clicked => {
+        scope.focus();
+        root.turned();
+    }
+
+    accessible-role: switch;
+    accessible-label: root.help.label;
+    accessible-description: root.spoken;
+    accessible-checkable: true;
+    accessible-checked: root.on;
+    accessible-action-default => { root.turned(); }
+
+    Rectangle {
+        height: parent.height - 4px;
+        border-radius: Theme.radius;
+        // The line says it as well, for whoever cannot tell the colours apart.
+        border-width: root.focused ? 2px : root.on ? 1px : 0;
+        border-color: root.focused ? Theme.focus : Theme.quiet;
+        background: root.on ? Theme.marked : root.pointed ? Theme.hover : transparent;
+    }
+
+    scope := FocusScope {
+        focus-on-click: false;
+        key-pressed(event) => {
+            if !Keys.press(event) {
+                return reject;
+            }
+            if !event.repeat {
+                root.turned();
+            }
+            return accept;
+        }
+    }
+
+    HorizontalLayout {
+        padding-left: Theme.gap;
+        padding-right: Theme.gap;
+
+        label := Label {
+            accessible-role: none;
+            text: root.help.label;
+            color: root.on || root.pointed ? Theme.text : Theme.quiet;
+        }
+    }
+}
+
+component MatchCase inherits Toggle {
+    help: Editor.words.match-case;
+    on: Editor.match-case;
+    turned => {
+        Editor.match-case = !Editor.match-case;
+        Editor.searched();
+    }
+}
+
+// The two lines above the text.
+component Finder inherits Rectangle {
+    // The switch stands elsewhere, or the field would be too short to read what is in it.
+    in property <bool> narrow;
+    // Of the text, to be searched from there.
+    callback went(what: EditorAct);
+    // It is there now, for the first time.
+    callback came();
+
+    // Both fields end at the same place, and the buttons never take more than half.
+    property <length> side: min(max(steps.preferred-width, changes.preferred-width), root.width / 2);
+    // A sentence has no room beside what is typed.
+    property <bool> long: measure.preferred-width > 110px;
+
+    height: lines.preferred-height;
+
+    public function begin() { wanted.focus(); }
+
+    // What a screen reader is told, wherever it is shown.
+    measure := QuietLabel {
+        x: 0;
+        y: 0;
+        height: 1px;
+        opacity: 0;
+        text: Editor.status;
+        accessible-live-region: polite;
+    }
+
+    lines := VerticalLayout {
+        x: 0;
+        width: root.width;
+        spacing: 4px;
+
+        HorizontalLayout {
+            spacing: 2 * Theme.gap;
+
+            HorizontalLayout {
+                spacing: 2 * Theme.gap;
+                horizontal-stretch: 1;
+
+                wanted := Field {
+                    help: Editor.words.wanted;
+                    text <=> Editor.wanted;
+                    status: root.long ? "" : Editor.status;
+                    init => { root.came(); }
+                    edited => { Editor.searched(); }
+                    entered(back, again) => { root.went(back ? EditorAct.previous : EditorAct.next); }
+                }
+
+                if !root.narrow: MatchCase { }
+            }
+
+            steps := HorizontalLayout {
+                width: root.side;
+                spacing: Theme.gap;
+                alignment: start;
+
+                Button {
+                    help: Editor.words.previous;
+                    chosen => { root.went(EditorAct.previous); }
+                }
+
+                Button {
+                    help: Editor.words.next;
+                    chosen => { root.went(EditorAct.next); }
+                }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 2 * Theme.gap;
+
+            Field {
+                help: Editor.words.replacement;
+                text <=> Editor.replacement;
+                // Places further down would be replaced before anybody has seen them.
+                entered(back, again) => {
+                    if !again {
+                        root.went(back ? EditorAct.previous : EditorAct.replace);
+                    }
+                }
+            }
+
+            changes := HorizontalLayout {
+                width: root.side;
+                spacing: Theme.gap;
+                alignment: start;
+
+                Button {
+                    help: Editor.words.replace;
+                    chosen => { root.went(EditorAct.replace); }
+                }
+
+                Button {
+                    help: Editor.words.replace-all;
+                    chosen => { root.went(EditorAct.replace-all); }
+                }
+            }
+        }
+
+        if root.long: QuietLabel {
+            accessible-role: none;
+            text: Editor.status;
+            wrap: word-wrap;
+        }
+    }
+}
+
+// The text itself. Everything that touches `part` is here.
+component Paper inherits Described {
+    in property <bool> locked;
+    callback find-asked();
+    callback step-asked(back: bool);
+
+    property <EditorPart> part;
+    // The selection or the cursor reaches out of the part. The field has only as much of it as it can.
+    property <bool> far;
+    // The part had this many bytes when it came.
+    property <int> given;
+    // The field is being changed from here and not by a person.
+    property <bool> busy;
+    property <length> cursor-x;
+    property <length> cursor-y;
+    // As it was before the field lost the focus and dropped it.
+    property <int> last-anchor;
+    property <bool> stale;
+
+    property <length> line: root.font-size * root.line-height;
+    property <length> font-size: Editor.code ? Theme.code : Theme.body;
+    property <float> line-height: Editor.code ? 1.3 : 1.2;
+    // Narrow letters, so that it is rather too much.
+    property <int> page: (scroll.height / root.line) * (input.width / (root.font-size * 0.45));
+
+    help: Editor.words.text;
+    head: Theme.row;
+    // The pointer rests on the text most of the time, and a box each time would be in the way.
+    describes-itself: self.pointed;
+    focused: input.has-focus;
+    forward-focus: input;
+    clicked => { input.focus(); }
+
+    // The app has another text.
+    public function load() {
+        root.place(Editor.view(0, root.page));
+        scroll.content-y = 0;
+    }
+
+    // The same, but it stays where it was read.
+    public function reload() {
+        root.move-to(Editor.view(root.middle(), root.page));
+    }
+
+    public function run(what: EditorAct) {
+        root.place(Editor.act(what, root.page));
+        root.bring();
+    }
+
+    // What the field is given, it takes in at once. Left alone it would do so at the end of the turn,
+    // and scroll to its cursor whatever had happened since.
+    function place(part: EditorPart) {
+        root.busy = true;
+        if input.text != part.text {
+            input.text = part.text;
+            input.undo();
+        }
+        root.part = part;
+        root.given = part.end - part.start;
+        let first = part.anchor.clamp(part.start, part.end);
+        let last = part.cursor.clamp(part.start, part.end);
+        root.far = first != part.anchor || last != part.cursor;
+        input.set-selection-offsets(first - part.start, last - part.start);
+        root.busy = false;
+    }
+
+    // Brings the line of the cursor into view, with some lines around it.
+    function bring() {
+        let top = -scroll.content-y;
+        if root.cursor-y < top || root.cursor-y > top + scroll.height - 2 * root.line {
+            scroll.content-y = -(root.cursor-y - scroll.height / 3).clamp(0px, max(0px, scroll.content-height - scroll.height));
+        }
+    }
+
+    function level-of(at: int) -> length {
+        root.busy = true;
+        input.set-selection-offsets(at - root.part.start, at - root.part.start);
+        root.busy = false;
+        return root.cursor-y;
+    }
+
+    // The lines are laid out anew, and Slint does not tell where the cursor is now.
+    function find-cursor() {
+        let top = scroll.content-y;
+        root.busy = true;
+        input.set-selection-offsets(input.anchor-position-byte-offset, input.cursor-position-byte-offset);
+        root.busy = false;
+        scroll.content-y = top;
+    }
+
+    // About where the view begins. Lines are not equally long, so it is a guess.
+    pure function top-byte() -> int {
+        return root.part.start + -scroll.content-y / scroll.content-height * (root.part.end - root.part.start);
+    }
+
+    pure function middle() -> int {
+        return root.top-byte() + root.page / 4;
+    }
+
+    // Keeps a page of text ready above and below the view.
+    function follow() {
+        let top = -scroll.content-y;
+        let rest = scroll.content-height - top - scroll.height;
+        // Another part would take away the word that an input method is composing.
+        if !input.preedit-text.is-empty {
+            return;
+        }
+        if (top >= scroll.height || root.part.start == 0) && (rest >= scroll.height || root.part.end == root.part.total) {
+            return;
+        }
+        let part = Editor.view(root.middle(), root.page);
+        if part.start != root.part.start || part.end != root.part.end {
+            root.move-to(part);
+        }
+    }
+
+    // Shows another part without a move of what is in view.
+    function move-to(part: EditorPart) {
+        // Both parts hold this place, so its line shows how far everything moves.
+        let shared = max(part.start, root.part.start);
+        if shared > min(part.end, root.part.end) {
+            root.jump-to(root.top-byte());
+            return;
+        }
+        let top = scroll.content-y;
+        let before = root.level-of(shared);
+        root.place(part);
+        let after = root.level-of(shared);
+        root.place(part);
+        scroll.content-y = (top + before - after).clamp(min(0px, scroll.height - scroll.content-height), 0px);
+    }
+
+    // The line of `at` becomes the first one in view.
+    function jump-to(at: int) {
+        let part = Editor.view(at, root.page);
+        root.place(part);
+        let level = root.level-of(at.clamp(part.start, part.end));
+        root.place(part);
+        scroll.content-y = -level.clamp(0px, max(0px, scroll.content-height - scroll.height));
+    }
+
+    function take() {
+        if root.locked {
+            // Keys cannot get here, but a tool can still write into the field.
+            root.move-to(Editor.view(root.middle(), root.page));
+            return;
+        }
+        let total = Editor.typed(input.text, input.cursor-position-byte-offset);
+        root.part.end += total - root.part.total;
+        root.part.total = total;
+        root.part.text = input.text;
+        // The cursor has told its new place before the part had this text.
+        root.last-anchor = input.anchor-position-byte-offset;
+        root.stale = true;
+        pause.restart();
+        // More than the field had was changed, or somebody pasted a long text into the part. A tool that
+        // sets the text of the field changes all of the selection as well, and Ctrl+Z brings it back.
+        if root.far || root.part.end - root.part.start > root.given + 32768 {
+            root.run(EditorAct.show);
+        }
+    }
+
+    pure function only-holds(key: string) -> bool {
+        return key == Key.Shift || key == Key.ShiftR || key == Key.Control || key == Key.ControlR || key == Key.Alt || key == Key.AltGr || key == Key.Meta || key == Key.MetaR || key == Key.CapsLock;
+    }
+
+    function handle(event: KeyEvent) -> EventResult {
+        // An input method still needs the keys while it composes a word.
+        if !input.preedit-text.is-empty || root.only-holds(event.text) {
+            return reject;
+        }
+        let shift = event.modifiers.shift;
+        // With Alt as well, because the field would do the same with only its own part. AltGr is neither.
+        if event.modifiers.control {
+            // With Caps Lock it is a capital.
+            let key = event.text.to-lowercase();
+            if key == "f" {
+                root.find-asked();
+                return accept;
+            }
+            // The field forgets its own steps with every text it is given.
+            if key == "z" || key == "y" {
+                if !root.locked {
+                    root.run(key == "y" || shift ? EditorAct.redo : EditorAct.undo);
+                }
+                return accept;
+            }
+            if key == "a" && !shift {
+                let top = scroll.content-y;
+                root.place(Editor.act(EditorAct.all, root.page));
+                scroll.content-y = top;
+                return accept;
+            }
+            if (key == "c" || (key == "x" && root.locked)) && !shift {
+                Editor.act(EditorAct.copy, root.page);
+                return accept;
+            }
+            if (key == "x" || key == "v") && !shift {
+                if !root.locked {
+                    root.run(key == "x" ? EditorAct.cut : EditorAct.paste);
+                }
+                return accept;
+            }
+            let up = event.text == Key.Home || (Keys.is-mac && event.text == Key.UpArrow);
+            if up || event.text == Key.End || (Keys.is-mac && event.text == Key.DownArrow) {
+                root.place(Editor.go(up ? 0 : root.part.total, shift, root.page));
+                root.bring();
+                return accept;
+            }
+        }
+        if event.text == Key.F3 {
+            root.step-asked(shift);
+            return accept;
+        }
+        // The field cannot do anything at a cursor that it does not have.
+        if root.far && event.text != Key.Escape && event.text != Key.Tab && event.text != Key.Backtab {
+            let back = event.text == Key.LeftArrow || event.text == Key.UpArrow || event.text == Key.PageUp;
+            let on = event.text == Key.RightArrow || event.text == Key.DownArrow || event.text == Key.PageDown;
+            // Both of its ends may lie on the same side of the part.
+            let some = root.part.anchor != root.part.cursor || input.anchor-position-byte-offset != input.cursor-position-byte-offset;
+            if (back || on) && !shift && some {
+                root.run(back ? EditorAct.before : EditorAct.after);
+                return accept;
+            }
+            root.run(EditorAct.show);
+        }
+        return reject;
+    }
+
+    pause := Timer {
+        interval: 300ms;
+        running: root.stale;
+        triggered => {
+            root.stale = false;
+            Editor.rested();
+        }
+    }
+
+    scroll := Flickable {
+        x: Theme.edge;
+        width: parent.width - self.x;
+        mouse-drag-pan-enabled: false;
+        content-width: self.width;
+        content-height: max(self.height, input.preferred-height + 2 * Theme.gap);
+        changed content-y => { root.follow(); }
+        changed height => { root.follow(); }
+
+        input := TextInput {
+            x: 0;
+            y: 0;
+            width: parent.width - Theme.rail - Theme.gap;
+            // A click below the last line goes to its end.
+            height: scroll.content-height;
+            page-height: scroll.height - root.line;
+            single-line: false;
+            read-only: root.locked;
+            wrap: word-wrap;
+            color: Theme.text;
+            font-family: Editor.code ? Theme.code-font : "";
+            font-size: root.font-size;
+            line-height-factor: root.line-height;
+            horizontal-alignment: Editor.rtl ? right : left;
+            // A selection that is set without the focus would show a cursor as well.
+            text-cursor-width: self.has-focus ? 2px : 0;
+            selection-background-color: Theme.accent;
+            selection-foreground-color: Theme.on-accent;
+            accessible-label: root.help.label;
+            accessible-description: root.spoken;
+
+            changed has-focus => {
+                // The field drops its selection with the focus, and the present match would not be marked.
+                if !self.has-focus && root.last-anchor != self.cursor-position-byte-offset {
+                    self.set-selection-offsets(root.last-anchor, self.cursor-position-byte-offset);
+                }
+            }
+            changed width => { root.find-cursor(); }
+            changed horizontal-alignment => { root.find-cursor(); }
+            edited => { root.take(); }
+            key-pressed(event) => { return root.handle(event); }
+            cursor-position-changed(at) => {
+                root.cursor-x = at.x;
+                root.cursor-y = at.y;
+                if self.text == root.part.text {
+                    root.last-anchor = self.anchor-position-byte-offset;
+                    if !root.busy {
+                        root.far = Editor.selected(root.part.start + self.anchor-position-byte-offset, root.part.start + self.cursor-position-byte-offset);
+                    }
+                }
+            }
+        }
+
+        // The cursor of a text from the right begins there, where Slint cuts off what a field draws.
+        if Editor.rtl && input.has-focus && root.cursor-x > input.width - 2px: Rectangle {
+            x: input.width;
+            y: root.cursor-y;
+            width: 2px;
+            height: root.line;
+            background: Theme.text;
+        }
+    }
+
+    // Nothing but this says that it goes on above.
+    if scroll.content-y < -1px || root.part.start > 0: Rectangle {
+        x: scroll.x;
+        y: 0;
+        width: input.width;
+        height: Theme.row / 2;
+        background: @linear-gradient(0deg, Theme.surface.with-alpha(0), Theme.surface);
+    }
+
+    Fade {
+        spare: 2 * Theme.gap;
+        content: scroll.content-height;
+        offset: scroll.content-y;
+    }
+
+    bar := ScrollMark {
+        // How much higher the whole text is than the part, as far as anyone knows.
+        property <float> share: root.part.total / max(1, root.part.end - root.part.start);
+        property <length> before: root.part.start / max(1, root.part.total) * self.content;
+        property <length> place: scroll.content-y - self.before;
+
+        spare: 2 * Theme.gap;
+        inset: 4px;
+        view: scroll.height;
+        content: scroll.content-height * self.share;
+        changed place => { self.offset = self.place; }
+        dragged => {
+            let at = -self.offset - self.before;
+            if at >= 0 && at <= scroll.content-height - scroll.height {
+                scroll.content-y = -at;
+            } else if -self.offset >= self.content - self.view - 1px {
+                root.jump-to(root.part.total);
+            } else {
+                root.jump-to(-self.offset / self.content * root.part.total);
+            }
+        }
+    }
+}
+
+component Question inherits VerticalLayout {
+    alignment: start;
+    padding-left: Theme.edge;
+    padding-right: 2 * Theme.gap;
+    padding-top: 2 * Theme.gap;
+    spacing: 2 * Theme.gap;
+
+    Label {
+        text: Editor.question;
+        wrap: word-wrap;
+        accessible-live-region: polite;
+    }
+
+    HorizontalLayout {
+        alignment: space-between;
+        spacing: Theme.gap;
+
+        Button {
+            help: Editor.words.keep;
+            init => { self.focus(); }
+            chosen => { Editor.answered(false); }
+        }
+
+        Button {
+            help: Editor.words.open;
+            primary: true;
+            chosen => { Editor.answered(true); }
+        }
+    }
+}
+
+export component EditorScreen inherits Rectangle {
+    property <bool> searching: root.finding && !root.in-text;
+
+    property <bool> away: !Editor.outside.is-empty;
+    property <bool> finding: Editor.finding && !root.away;
+    property <bool> narrow: root.width < 600px;
+    // Goes up with the focus, but not when the whole window loses it.
+    property <int> moves: Describe.moves;
+    property <bool> in-text;
+    // The search was opened by F3, and the focus stays in the text.
+    property <bool> beside-text;
+
+    // Nothing to do while there is a question, which takes the focus itself.
+    public function open() {
+        if Editor.question.is-empty {
+            root.to-text();
+        }
+    }
+
+    // For the command. A second time it goes back to the search text.
+    public function find() {
+        if !root.away {
+            root.beside-text = false;
+            Editor.finding = true;
+            root.asked += 1;
+            // At the opening nothing has changed yet that `changed` could notice.
+            Editor.searching = true;
+            Editor.footer-changed();
+        }
+    }
+
+    property <int> asked;
+
+    // An Enter that is still held, or that comes twice, was not meant for the text.
+    function to-text() {
+        calm.restart();
+        paper.focus();
+    }
+
+    function close-find() {
+        root.to-text();
+        Editor.finding = false;
+    }
+
+    function step(back: bool) {
+        if root.away {
+            return;
+        }
+        if Editor.wanted.is-empty {
+            root.find();
+            return;
+        }
+        // What was found, and that nothing was, stands only there.
+        if !Editor.finding {
+            root.beside-text = true;
+            Editor.finding = true;
+        }
+        paper.run(back ? EditorAct.previous : EditorAct.next);
+    }
+
+    property <int> loads: Editor.loads;
+    property <int> answers: Editor.answers;
+    property <bool> asking: !Editor.question.is-empty;
+
+    init => { paper.load(); }
+    changed searching => {
+        Editor.searching = root.searching;
+        Editor.footer-changed();
+    }
+    changed answers => { paper.run(EditorAct.take); }
+    changed moves => { root.in-text = paper.focused; }
+    changed loads => {
+        if root.away {
+            paper.reload();
+        } else {
+            paper.load();
+        }
+    }
+    changed asking => { root.open(); }
+    changed away => { root.open(); }
+
+    calm := Calm {
+        page: Editor.question + "\n" + Editor.outside;
+
+        if root.asking: Question { }
+
+        VerticalLayout {
+            // Without a place of its own it would ask for a height that depends on the height it has.
+            x: 0;
+            width: root.width;
+            height: root.height;
+            visible: !root.asking;
+            padding-top: Theme.gap;
+
+            top := FocusScope {
+                focus-on-click: false;
+                focus-on-tab-navigation: false;
+                vertical-stretch: 0;
+                // What no field and no button wanted.
+                key-pressed(event) => {
+                    if event.text == Key.Escape && root.finding {
+                        // Without a pause, because an Enter after it is meant for the text.
+                        paper.focus();
+                        Editor.finding = false;
+                        return accept;
+                    }
+                    if event.text == Key.F3 {
+                        root.step(event.modifiers.shift);
+                        return accept;
+                    }
+                    let key = event.text.to-lowercase();
+                    if (key == "z" || key == "y") && event.modifiers.control && !event.modifiers.alt && !root.away {
+                        paper.run(key == "y" || event.modifiers.shift ? EditorAct.redo : EditorAct.undo);
+                        return accept;
+                    }
+                    return reject;
+                }
+
+                VerticalLayout {
+                    if !root.away: HorizontalLayout {
+                        padding-left: Theme.edge;
+                        padding-right: 2 * Theme.gap;
+                        spacing: 2 * Theme.gap;
+
+                        if !(root.finding && root.narrow): Field {
+                            help: Editor.words.title;
+                            text <=> Editor.title;
+                            edited => { Editor.titled(); }
+                            entered(back, again) => { root.to-text(); }
+                        }
+
+                        if root.finding && root.narrow: Rectangle {
+                            horizontal-stretch: 1;
+
+                            MatchCase {
+                                // Its text begins at the edge, like that of the fields.
+                                x: -Theme.gap;
+                                width: min(self.preferred-width, parent.width);
+                            }
+                        }
+
+                        Button {
+                            horizontal-stretch: 0;
+                            help: Editor.words.find;
+                            chosen => {
+                                if Editor.finding {
+                                    root.close-find();
+                                } else {
+                                    root.find();
+                                }
+                            }
+                        }
+                    }
+
+                    if root.finding: HorizontalLayout {
+                        padding-top: 4px;
+                        padding-left: Theme.edge;
+                        padding-right: 2 * Theme.gap;
+
+                        Finder {
+                            narrow: root.narrow;
+                            property <int> asked: root.asked;
+                            changed asked => { self.begin(); }
+                            came => {
+                                if root.beside-text {
+                                    // The text has become lower, and the place may be out of view.
+                                    paper.run(EditorAct.show);
+                                } else {
+                                    self.begin();
+                                }
+                            }
+                            went(what) => {
+                                paper.run(what);
+                                // The second half of a double click would replace in what the first one wrote.
+                                if what == EditorAct.replace-all {
+                                    calm.restart();
+                                }
+                            }
+                        }
+                    }
+
+                    if root.away: HorizontalLayout {
+                        // The words begin at the edge.
+                        padding-left: Theme.edge - Theme.gap;
+                        padding-right: 2 * Theme.gap;
+
+                        Notice {
+                            text: Editor.outside;
+                            fresh: true;
+                        }
+                    }
+                }
+            }
+
+            Rectangle { height: Theme.gap; }
+
+            paper := Paper {
+                vertical-stretch: 1;
+                min-height: 0;
+                locked: root.away;
+                find-asked => { root.find(); }
+                step-asked(back) => { root.step(back); }
+            }
+
+            VerticalLayout {
+                padding-left: Theme.edge;
+                padding-right: 2 * Theme.gap;
+                padding-top: 4px;
+                padding-bottom: 6px;
+
+                if !Editor.note.is-empty: QuietLabel {
+                    text: Editor.note;
+                    color: Theme.text;
+                    wrap: word-wrap;
+                    accessible-live-region: polite;
+                }
+
+                // The smallest window has no room for it beside the lines to find something.
+                if !(root.finding && root.height < 200px): HorizontalLayout {
+                    spacing: Theme.gap;
+
+                    QuietLabel {
+                        horizontal-stretch: 1;
+                        text: Editor.counts;
+                    }
+
+                    if root.away: Button {
+                        horizontal-stretch: 0;
+                        help: Editor.words.finish;
+                        primary: true;
+                        chosen => { Editor.finished(); }
+                    }
+                }
+            }
+        }
+    }
+}
